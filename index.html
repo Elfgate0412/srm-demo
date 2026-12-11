@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SRM WMS TMS demo</title>
+<meta name="claude:search" content="A clickable demo of a warehouse and transport management system with sample data. Manage bin locations, inbound and outbound orders and stock, scan on a simulated handheld PDA, watch delivery vans move on a live fleet map, and look up parcels on a public tracking page. Opens on a sign-in page with admin and customer demo accounts. Also called a WMS, TMS, 3PL portal or parcel tracker, bilingual in Chinese and English.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a shipped operations product, calm and dense
+   IDEA a depot's operations console; tracking reads like a metro line of stops
+   PICTURE live SVG map of the delivery area with vans moving on their routes
+   COLOUR SRM brand: navy leads, coral marks live vehicles and the accent, grey neutrals; amber waiting, green done
+   TYPE Figtree 800 for headings and figures + Figtree / Noto Sans SC for text
+   LAYOUT top bar, left nav of modules, working area; phone: nav becomes a scrolling row */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#e9edf2);--mut:light-dark(#5b6470,#9aa4b1);--line:light-dark(#e3e6ea,#262c35);--panel:light-dark(#f4f6f9,#151a21);--blue:light-dark(#363c86,#9aa0f0);--coral:light-dark(#d9505c,#ff7c86);--red:light-dark(#d81f19,#ff5a52);--amber:light-dark(#b97f00,#ffc23d);--green:light-dark(#00874c,#2fcf86);--land:light-dark(#eef1ec,#161b20);--sea:light-dark(#d6dbef,#151a38);--road:light-dark(#ffffff,#2b323c);--casing:light-dark(#c3c9d2,#3c4552)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Figtree,"Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+.app.guest{grid-template-columns:minmax(0,1fr)}
+.app.guest .nav{display:none}
+.login{max-width:980px;margin:3vh auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.acct{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;margin-bottom:8px}
+.acct:hover{border-color:var(--blue)}
+.acct span{color:var(--mut);font-size:13px}
+.who{font-size:13px;color:var(--mut);white-space:nowrap}
+@media(max-width:760px){.login{grid-template-columns:minmax(0,1fr)}}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);min-height:100%}
+.top{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:10px max(2vw,16px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.01em}
+.logo{height:44px;width:auto;border-radius:6px;background:#fff;padding:2px 6px}
+.brand small{font-weight:500;font-size:13px;color:var(--mut)}
+.top .sp{flex:1}
+.btn{min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600;white-space:nowrap}
+.btn:hover{border-color:var(--blue)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.nav a:focus-visible,.cell:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.sm{min-height:32px;padding:4px 10px;font-size:13px}
+.nav{background:var(--panel);border-right:1px solid var(--line);padding:14px 10px}
+.nav h4{margin:14px 10px 4px;font-size:13px;color:var(--mut);font-weight:600}
+.nav a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;color:inherit;text-decoration:none;font-weight:500}
+.nav a:hover{background:var(--bg)}
+.nav a.on{background:var(--blue);color:#fff}
+.nav svg{width:18px;height:18px;flex:none}
+main{padding:20px max(2.4vw,16px) 40px}
+h1{font-size:clamp(24px,3vw,32px);line-height:1.1;letter-spacing:-.02em;margin:0 0 4px;font-weight:800}
+h2{font-size:18px;margin:0 0 10px;font-weight:800}
+.sub{color:var(--mut);margin:0 0 18px}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.g2e{grid-template-columns:repeat(2,minmax(0,1fr))}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--panel);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.kpi span{color:var(--mut);font-size:13px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.nw{white-space:nowrap}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+.b{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12.5px;font-weight:600;white-space:nowrap;border:1px solid currentColor}
+.b.blue{color:var(--blue)}.b.green{color:var(--green)}.b.amber{color:var(--amber)}.b.red{color:var(--red)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px;align-items:end}
+label{display:grid;gap:4px;font-size:13px;color:var(--mut);font-weight:500}
+input,select{min-height:42px;font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid var(--casing);background:var(--bg);width:100%}
+.note{font-size:13px;color:var(--mut)}
+.map{position:relative;aspect-ratio:5/3;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--land)}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.map text{paint-order:stroke;stroke:var(--land);stroke-width:5px;font-family:Figtree,sans-serif}
+.zones{display:grid;gap:18px}
+.zone h3{margin:0 0 8px;font-size:15px}
+.racks{display:flex;flex-wrap:wrap;gap:12px}
+.rack{display:grid;gap:3px;padding:6px;background:var(--panel);border-radius:8px}
+.rack i{font-style:normal;font-size:12px;color:var(--mut);text-align:center}
+.lvl{display:flex;gap:3px}
+.cell{width:24px;height:22px;border-radius:4px;border:1px solid var(--casing);background:var(--bg);cursor:pointer;padding:0}
+.cell.has{background:color-mix(in srgb,var(--blue) 55%,var(--bg));border-color:var(--blue)}
+.cell.low{background:color-mix(in srgb,var(--amber) 45%,var(--bg));border-color:var(--amber)}
+.cell.sel{outline:3px solid var(--ink);outline-offset:1px}
+.cell.new{border-color:var(--green);border-style:dashed}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:10px}
+.legend span{display:flex;gap:6px;align-items:center}
+.legend .cell{cursor:default;width:16px;height:14px}
+.label{border:2px solid var(--ink);border-radius:6px;padding:10px;display:grid;gap:4px;justify-items:center;background:#fff;color:#000;max-width:300px}
+.label b{font-size:26px;font-weight:800;letter-spacing:.02em}
+.phonewrap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px;align-items:start}
+.phone{width:340px;max-width:100%;border-radius:34px;background:#1b1f25;padding:12px;box-shadow:0 0 0 2px #3b414b inset}
+.scr{background:var(--bg);border-radius:24px;height:620px;display:flex;flex-direction:column;overflow:hidden}
+.sbar{display:flex;justify-content:space-between;padding:8px 18px 4px;font-size:12px;font-weight:600}
+.phd{background:var(--blue);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;font-weight:700}
+.phd button{background:none;border:0;color:#fff;font-size:20px;cursor:pointer;min-height:32px;padding:0 6px}
+.pbody{flex:1;overflow:auto;padding:14px;display:grid;gap:10px;align-content:start}
+.tile{display:grid;gap:2px;padding:16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer;text-align:left}
+.tile b{font-size:17px}
+.tile span{font-size:13px;color:var(--mut)}
+.scanrow{display:flex;gap:6px}
+.scanrow input{flex:1}
+.step{padding:12px;border-radius:10px;background:var(--panel)}
+.step big{display:block;font-size:24px;font-weight:800;letter-spacing:-.01em}
+.err{color:var(--red);font-weight:600;font-size:14px}
+.ok{color:var(--green);font-weight:600;font-size:14px}
+.trk{max-width:1000px}
+.search{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.search input{flex:1 1 220px;font-size:18px;min-height:50px}
+.thead{display:flex;flex-wrap:wrap;gap:8px 30px;align-items:end;margin:6px 0 16px}
+.thead big{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.02em;line-height:1.05;display:block}
+.line{list-style:none;margin:0;padding:0}
+.line li{position:relative;padding:0 0 18px 34px}
+.line li::before{content:"";position:absolute;left:9px;top:6px;bottom:-6px;width:4px;background:var(--line)}
+.line li:last-child::before{display:none}
+.line li::after{content:"";position:absolute;left:3px;top:4px;width:16px;height:16px;border-radius:50%;background:var(--bg);border:4px solid var(--line)}
+.line li.done::before{background:var(--blue)}
+.line li.done::after{border-color:var(--blue);background:var(--blue)}
+.line li.cur::after{border-color:var(--blue);background:var(--bg)}
+.line li b{display:block}
+.line li span{color:var(--mut);font-size:13px}
+.vlist{display:grid;gap:8px}
+.veh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);cursor:pointer;background:var(--bg);text-align:left}
+.veh.on{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset}
+.veh .dot{width:12px;height:12px;border-radius:50%;margin-top:5px}
+.veh small{grid-column:2/-1;color:var(--mut);font-size:13px}
+.warn{color:var(--amber);font-weight:600}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs .btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
+#toast.on{opacity:1}
+.sample{font-size:12.5px;color:var(--mut)}
+@media(max-width:1000px){.g2,.phonewrap{grid-template-columns:minmax(0,1fr)}.phone{margin-inline:auto}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.nav{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px;gap:4px}.nav h4{display:none}.nav a{flex:none}.g2e{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);text-align:left}.scr{height:560px}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><img class="logo" alt="SRM Warehousing &amp; Logistics" src="data:image/jpeg;base64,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"><small id="brandSub">仓储物流一体化系统 · 演示版</small></div>
+    <span class="sp"></span>
+    <span class="sample" id="sampleNote">全部为样例数据</span>
+    <button class="btn sm" id="langBtn">English</button>
+    <button class="btn sm" id="resetBtn">重置演示</button>
+    <span class="who" id="who"></span>
+    <button class="btn sm" id="hdrOut" hidden>退出登录</button>
+  </header>
+  <nav class="nav" id="nav" aria-label="Modules"></nav>
+  <main id="main"></main>
+</div>
+<div id="toast" role="status"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let lang='zh';
+try{lang=localStorage.getItem('dl-lang')||'zh'}catch(e){}
+const L=(en,zh)=>lang==='zh'?zh:en;
+const hhmm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2400)};
+
+const SL={expected:['Expected','待到货','amber'],receiving:['Receiving','收货中','blue'],putaway:['Put away','已上架','green'],new:['New','新订单','amber'],picking:['Picking','拣货中','blue'],packed:['Packed','已打包','blue'],dispatched:['In transit','运输中','blue'],delivered:['Delivered','已签收','green'],route:['On route','在途','blue'],back:['Returning','返程','blue'],idle:['At depot','在库待命','green'],maint:['Maintenance','维修中','red']};
+const badge=k=>`<span class="b ${SL[k][2]}">${L(SL[k][0],SL[k][1])}</span>`;
+
+/* map geometry, 1 unit ~ 0.05 km */
+const DEPOT=[300,330];
+const ROADS=[
+ {n:'M4',p:[[30,238],[160,250],[300,262],[330,268],[480,285],[640,290],[830,300]]},
+ {n:'M7',p:[[335,90],[330,200],[330,268],[322,330],[340,450],[332,590]]},
+ {n:'M5',p:[[340,450],[460,440],[560,420],[700,360],[830,310]]},
+ {n:'',p:[[300,330],[322,330]]}];
+const DEST={
+ cbd:{en:'Sydney CBD',zh:'悉尼 CBD',p:[[300,330],[322,330],[330,268],[480,285],[640,290],[815,300]]},
+ bank:{en:'Bankstown',zh:'Bankstown',p:[[300,330],[322,330],[340,450],[460,440],[560,420]]},
+ penrith:{en:'Penrith',zh:'Penrith',p:[[300,330],[322,330],[330,268],[300,262],[160,250],[70,242]]},
+ parra:{en:'Parramatta',zh:'Parramatta',p:[[300,330],[322,330],[330,268],[480,285]]},
+ liv:{en:'Liverpool',zh:'Liverpool',p:[[300,330],[322,330],[340,450]]},
+ black:{en:'Blacktown',zh:'Blacktown',p:[[300,330],[322,330],[330,268],[330,200],[333,150]]}};
+const seg=p=>{let a=[0];for(let i=1;i<p.length;i++)a.push(a[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));return a};
+const at=(p,t)=>{const a=seg(p),T=a[a.length-1]*Math.max(0,Math.min(1,t));let i=1;while(i<a.length-1&&a[i]<T)i++;const f=(T-a[i-1])/((a[i]-a[i-1])||1);return[p[i-1][0]+(p[i][0]-p[i-1][0])*f,p[i-1][1]+(p[i][1]-p[i-1][1])*f]};
+const routeKm=k=>seg(DEST[k].p).slice(-1)[0]*0.05;
+
+let S;
+function seed(){
+ const custs=[{id:'C01',name:'Harbour Home Goods'},{id:'C02',name:'Koala Coffee Co.'},{id:'C03',name:'Southern Cycle Parts'}];
+ const skus=[
+  ['HHG-LMP-01','C01','Table lamp, oak'],['HHG-CHR-04','C01','Dining chair, black'],['HHG-RUG-12','C01','Wool rug 160x230'],
+  ['KCC-BEAN-1K','C02','Espresso beans 1 kg'],['KCC-CUP-12','C02','Paper cups 12 oz, carton'],['KCC-SYR-VAN','C02','Vanilla syrup 750 ml'],
+  ['SCP-TYR-700','C03','Road tyre 700x28'],['SCP-CHN-11','C03','11-speed chain'],['SCP-HLM-M','C03','Helmet, size M']
+ ].map(([sku,cust,name],i)=>({sku,cust,name,bc:'93006010'+String(10011+i*7)}));
+ const locs=[];
+ [['A',4],['B',3]].forEach(([z,r])=>{for(let k=1;k<=r;k++)for(let l=1;l<=3;l++)for(let b=1;b<=4;b++)locs.push({code:`${z}-${String(k).padStart(2,'0')}-${l}-${b}`,zone:z,rack:k,lvl:l,bin:b})});
+ const inv=[
+  ['HHG-LMP-01','A-01-1-1',36],['HHG-LMP-01','A-01-1-2',24],['HHG-CHR-04','A-01-2-1',60],['HHG-RUG-12','A-02-1-1',14],['HHG-RUG-12','A-02-1-2',4],
+  ['KCC-BEAN-1K','A-03-1-1',180],['KCC-BEAN-1K','A-03-1-2',90],['KCC-CUP-12','A-03-2-1',42],['KCC-SYR-VAN','A-03-3-1',8],
+  ['SCP-TYR-700','B-01-1-1',120],['SCP-TYR-700','B-01-1-2',64],['SCP-CHN-11','B-01-2-3',75],['SCP-HLM-M','B-02-1-1',30],['SCP-HLM-M','B-02-1-2',6],
+  ['HHG-CHR-04','A-02-2-3',20],['KCC-CUP-12','A-04-1-4',30]].map(([sku,loc,qty],i)=>({sku,loc,qty,d:[12,40,25,118,96,8,19,52,71,33,140,22,64,9,15,88][i]}));
+ const inb=[
+  {id:'IN-24018',cust:'C02',eta:L('Today 14:00','今天 14:00'),status:'expected',lines:[{sku:'KCC-BEAN-1K',qty:120,got:0},{sku:'KCC-SYR-VAN',qty:48,got:0}]},
+  {id:'IN-24017',cust:'C01',eta:L('Today 10:30','今天 10:30'),status:'receiving',lines:[{sku:'HHG-CHR-04',qty:40,got:0},{sku:'HHG-LMP-01',qty:24,got:24}]},
+  {id:'IN-24015',cust:'C03',eta:L('Yesterday','昨天'),status:'putaway',lines:[{sku:'SCP-TYR-700',qty:64,got:64}]}];
+ const out=[
+  {id:'OUT-31046',cust:'C01',to:'Mia Thompson, 12 Ross St',dest:'parra',status:'new',lines:[{sku:'HHG-LMP-01',qty:2,got:0},{sku:'HHG-RUG-12',qty:1,got:0}],ev:{received:'08:55'}},
+  {id:'OUT-31045',cust:'C02',to:'Bean There Café, 4 Moore St',dest:'liv',status:'picking',lines:[{sku:'KCC-BEAN-1K',qty:20,got:0},{sku:'KCC-CUP-12',qty:5,got:0}],ev:{received:'08:20'}},
+  {id:'OUT-31044',cust:'C03',to:'Pedal Works, 77 Chapel Rd',dest:'bank',status:'dispatched',con:'SRM26031044',veh:'V2',lines:[{sku:'SCP-TYR-700',qty:24,got:24},{sku:'SCP-CHN-11',qty:10,got:10}],ev:{received:'07:40',packed:'08:35',pickedup:'09:10'}},
+  {id:'OUT-31043',cust:'C02',to:'Harbour Roasters, 200 George St',dest:'cbd',status:'dispatched',con:'SRM26031043',veh:'V1',lines:[{sku:'KCC-BEAN-1K',qty:60,got:60}],ev:{received:'07:15',packed:'08:10',pickedup:'08:50'}},
+  {id:'OUT-31042',cust:'C03',to:'Mountain Spokes, 3 High St',dest:'penrith',status:'dispatched',con:'SRM26031042',veh:'V3',lines:[{sku:'SCP-HLM-M',qty:8,got:8}],ev:{received:'07:05',packed:'07:50',pickedup:'08:30'}},
+  {id:'OUT-31041',cust:'C01',to:'Lena Ortiz, 9 Main St',dest:'black',status:'delivered',con:'SRM26031041',veh:'V4',lines:[{sku:'HHG-CHR-04',qty:4,got:4}],ev:{received:'06:40',packed:'07:10',pickedup:'07:30',delivered:'08:25'}}];
+ const veh=[
+  {id:'V1',rego:'CX 21 LM',model:'Isuzu NPR 4t',driver:'Sam Nguyen',status:'route',route:'cbd',prog:.42,dir:1,job:'OUT-31043',fuel:64,regoExp:'2027-03-14',service:'2027-01-20',odo:84210},
+  {id:'V2',rego:'DF 88 QA',model:'Hino 300 6t',driver:'Priya Shah',status:'route',route:'bank',prog:.30,dir:1,job:'OUT-31044',fuel:48,regoExp:'2027-01-05',service:'2027-04-02',odo:121530},
+  {id:'V3',rego:'EJ 07 RT',model:'Toyota HiAce van',driver:'Tom Walsh',status:'route',route:'penrith',prog:.62,dir:1,job:'OUT-31042',fuel:71,regoExp:'2027-08-30',service:'2026-12-22',odo:55890},
+  {id:'V4',rego:'BK 19 ZP',model:'Isuzu FRR 8t',driver:'Lee Chen',status:'idle',route:null,prog:0,dir:1,job:null,fuel:90,regoExp:'2027-06-11',service:'2027-02-15',odo:203400},
+  {id:'V5',rego:'GH 55 WN',model:'Mitsubishi Canter 3t',driver:'—',status:'maint',route:null,prog:0,dir:1,job:null,fuel:35,regoExp:'2027-05-19',service:'2026-12-11',odo:98770,note:L('Brake service, back 13 Dec','刹车保养，12 月 13 日回厂')}];
+ return {custs,skus,locs,inv,inb,out,veh,log:[
+  {t:'09:10',type:L('Dispatch','发运'),sku:'SCP-TYR-700',qty:-24,loc:'B-01-1-1',user:'Lee'},
+  {t:'08:47',type:L('Put away','上架'),sku:'HHG-LMP-01',qty:24,loc:'A-01-1-2',user:'Ana'},
+  {t:'08:10',type:L('Pick','拣货'),sku:'KCC-BEAN-1K',qty:-60,loc:'A-03-1-1',user:'Ana'}],
+  rma:[
+   {id:'RMA-0912',cust:'C01',order:'OUT-31038',sku:'HHG-LMP-01',qty:2,reason:'Customer changed mind',rz:'客户无理由退货',status:'expected'},
+   {id:'RMA-0911',cust:'C03',order:'OUT-31030',sku:'SCP-HLM-M',qty:1,reason:'Damaged in transit',rz:'运输破损',status:'expected'},
+   {id:'RMA-0909',cust:'C02',order:'OUT-31021',sku:'KCC-CUP-12',qty:3,reason:'Wrong item sent',rz:'发错货',status:'done',result:'good'}],
+  rates:{store:6,inUnit:.35,order:3.5,pick:.25,drop:22},
+  base:{C01:{inU:640,ord:212,pickU:488,drop:174},C02:{inU:1260,ord:96,pickU:1830,drop:90},C03:{inU:410,ord:133,pickU:395,drop:121}},
+  wave:1205,sel:[],inTab:'all',outTab:'all',
+  newLocs:[],selLoc:'A-03-1-1',selVeh:'V1',portal:null,track:'SRM26031043',pda:{s:'menu'}};
+}
+S=seed();
+const sku=k=>S.skus.find(x=>x.sku===k);
+const cust=k=>S.custs.find(x=>x.id===k);
+const stockAt=loc=>S.inv.filter(i=>i.loc===loc&&i.qty>0);
+const stockOf=k=>S.inv.filter(i=>i.sku===k&&i.qty>0).reduce((a,b)=>a+b.qty,0);
+const addStock=(k,loc,q)=>{let r=S.inv.find(i=>i.sku===k&&i.loc===loc);if(!r){r={sku:k,loc,qty:0,d:0};S.inv.push(r)}r.qty+=q};
+const logMv=(type,k,q,loc)=>S.log.unshift({t:hhmm(),type,sku:k,qty:q,loc,user:'PDA-01'});
+const orderByCon=c=>S.out.find(o=>o.con&&o.con.toLowerCase()===String(c).trim().toLowerCase().replace(/\s/g,''));
+const vehOf=id=>S.veh.find(v=>v.id===id);
+const emptyBin=()=>S.locs.find(l=>!stockAt(l.code).length)?.code||'A-04-3-4';
+const custOpts=sel=>S.custs.map(c=>`<option value="${c.id}"${c.id===sel?' selected':''}>${esc(c.name)}</option>`).join('');
+
+/* ---------- nav ---------- */
+const IC={home:'<path d="M3 10 12 3l9 7v10H3z"/>',locations:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',inbound:'<path d="M12 3v12m-5-5 5 5 5-5M4 21h16"/>',outbound:'<path d="M12 15V3M7 8l5-5 5 5M4 21h16"/>',inventory:'<path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7"/>',pda:'<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M9 6h6"/>',fleet:'<path d="M2 7h11v9H2zM13 10h4l4 3v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',portal:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>',track:'<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>',returns:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',billing:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>'};
+const NAV=[['WMS','仓储 WMS',[['home','Overview','今日概览'],['locations','Bin locations','库位管理'],['inbound','Inbound','入库'],['outbound','Outbound','出库'],['returns','Returns','退货'],['inventory','Inventory & aging','库存与库龄'],['billing','Billing','仓储计费']]],['PDA','手持 PDA',[['pda','PDA scanner','PDA 扫码']]],['TMS','运输 TMS',[['fleet','Fleet & live map','车辆与实时地图']]],['Customers','客户',[['portal','Customer portal','客户门户'],['track','Parcel tracking','包裹追踪']]]];
+const VIEWS={};
+let view='home';
+const ACCTS=[{u:'admin@srm',p:'srm2026',role:'admin',name:'SRM Admin'},{u:'ops@srm',p:'srm2026',role:'admin',name:'Warehouse Ops'},{u:'c01@demo',p:'demo1234',role:'cust',cust:'C01'},{u:'c02@demo',p:'demo1234',role:'cust',cust:'C02'},{u:'c03@demo',p:'demo1234',role:'cust',cust:'C03'}];
+let user=null;try{user=JSON.parse(sessionStorage.getItem('srm-user')||'null')}catch(e){}
+const saveUser=()=>{try{sessionStorage.setItem('srm-user',JSON.stringify(user))}catch(e){}};
+const CUSTV=['portal','track'];
+VIEWS.login=()=>`<div class="login"><div><h1>${L('Sign in to SRM','登录 SRM 系统')}</h1><p class="sub">${L('Staff get the full warehouse and transport system. Customers see only their own stock, orders and bills.','员工账号进入完整的仓储和运输系统；客户账号只能看到自己的库存、订单和账单。')}</p>
+ <form class="card" id="signin" style="display:grid;gap:12px"><label>${L('Email','账号')}<input id="lu" autocomplete="username" value="admin@srm"></label><label>${L('Password','密码')}<input id="lp" type="password" autocomplete="current-password" value="srm2026"></label><button class="btn pri" type="submit">${L('Sign in','登录')}</button><div class="err" id="lerr"></div></form>
+ <p class="note" style="margin-top:12px">${L('Receivers can ','收货人可直接')}<a href="#track">${L('track a parcel without signing in','查询包裹（无需登录）')}</a>.</p></div>
+ <div class="card"><h2>${L('Demo accounts','演示账号')}</h2><p class="note">${L('Tap one to fill it in.','点一下自动填入。')}</p>${ACCTS.map(a=>`<button class="acct" data-acct="${a.u}"><b>${a.role==='admin'?esc(a.name):esc(cust(a.cust).name)}</b><b class="mono">${a.u}</b><span>${a.role==='admin'?L('Admin · all modules','管理员 · 全部功能'):L('Customer · own data only','客户 · 仅本客户数据')}</span><span class="mono">${a.p}</span></button>`).join('')}</div></div>`;
+function hdr(){const o=$('#hdrOut'),w=$('#who');o.hidden=!user;o.textContent=L('Sign out','退出登录');w.textContent=user?(user.role==='admin'?user.name:cust(user.cust).name)+' · '+user.u:'';document.querySelector('.app').classList.toggle('guest',!user)}
+function nav(){hdr();if(!user){$('#nav').innerHTML='';return}const items=user.role==='cust'?[['Customers','客户',[['portal','My portal','我的门户'],['track','Parcel tracking','包裹追踪']]]]:NAV;$('#nav').innerHTML=items.map(([ge,gz,items])=>`<h4>${L(ge,gz)}</h4>`+items.map(([k,e,z])=>`<a href="#${k}" class="${k===view?'on':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${IC[k]}</svg>${L(e,z)}</a>`).join('')).join('')}
+function render(){nav();$('#main').innerHTML=VIEWS[view]();bindMaps();}
+function go(){const h=location.hash.slice(1);view=VIEWS[h]?h:(user?'home':'login');if(!user&&view!=='track')view='login';if(user&&user.role==='cust'){S.portal=user.cust;if(!CUSTV.includes(view))view='portal'}if(user&&view==='login')view=user.role==='cust'?'portal':'home';render();try{window.scrollTo(0,0)}catch(e){}}
+
+/* ---------- map ---------- */
+function mapSVG(id,focus){
+ const roads=ROADS.map(r=>{const d='M'+r.p.map(q=>q.join(',')).join('L');return `<path d="${d}" stroke="var(--casing)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" stroke="var(--road)" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`}).join('');
+ const rl=ROADS.filter(r=>r.n).map(r=>{const q=r.p[1];return `<g transform="translate(${q[0]+(r.n==='M7'?18:0)},${q[1]+(r.n==='M7'?0:-16)})"><rect x="-18" y="-12" width="36" height="22" rx="4" fill="#00874c"/><text y="5" text-anchor="middle" font-size="15" font-weight="800" fill="#fff" style="stroke:none">${r.n}</text></g>`}).join('');
+ const places=[['Penrith',40,226],['Blacktown',345,140],['Parramatta',470,265],['Sydney CBD',780,276],['Bankstown',540,405],['Liverpool',355,478],['Campbelltown',345,570]].map(([n,x,y])=>`<text x="${x}" y="${y}" font-size="19" font-weight="600" fill="var(--mut)">${n}</text>`).join('');
+ const fr=focus&&DEST[focus.route]?`<path d="M${DEST[focus.route].p.map(q=>q.join(',')).join('L')}" stroke="var(--blue)" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/><circle cx="${DEST[focus.route].p.slice(-1)[0][0]}" cy="${DEST[focus.route].p.slice(-1)[0][1]}" r="11" fill="var(--bg)" stroke="var(--blue)" stroke-width="5"/>`:'';
+ return `<svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${L('Delivery area map','配送区域地图')}">
+ <path d="M870 0 C840 120 905 210 860 300 C830 360 900 460 880 600 L1000 600 L1000 0Z" fill="var(--sea)"/>
+ <path d="M860 300 C800 312 770 330 735 322 C770 300 810 296 862 290Z" fill="var(--sea)"/>
+ <text x="925" y="200" font-size="18" fill="var(--mut)" style="stroke:none" transform="rotate(90 925 200)">Tasman Sea</text>
+ ${roads}${rl}${places}${fr}
+ <g transform="translate(${DEPOT[0]},${DEPOT[1]})"><rect x="-17" y="-17" width="34" height="34" rx="6" fill="var(--ink)"/><path d="M-9 4 0-6 9 4V10H-9Z" fill="var(--bg)"/><text x="-26" y="40" font-size="17" font-weight="800" fill="var(--ink)">${L('Warehouse · Wetherill Park','仓库 · Wetherill Park')}</text></g>
+ <g id="vl-${id}"></g></svg>`;
+}
+function vehLayer(focus){
+ return S.veh.filter(v=>v.route&&(v.status==='route'||v.status==='back')).map(v=>{const [x,y]=at(DEST[v.route].p,v.prog);const on=focus?focus.id===v.id:S.selVeh===v.id;const dim=focus&&!on;return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})" opacity="${dim?.35:1}"><circle r="${on?22:16}" fill="var(--coral)" opacity=".22"/><circle r="11" fill="var(--coral)" stroke="var(--bg)" stroke-width="3"/>${dim?'':`<text x="16" y="-12" font-size="16" font-weight="800" fill="var(--ink)">${esc(focus?L('Your driver','您的司机'):v.rego)}</text>`}</g>`}).join('');
+}
+function bindMaps(){document.querySelectorAll('[data-map]').forEach(m=>{const f=m.dataset.focus?vehOf(m.dataset.focus):null;const g=m.querySelector('g[id^=vl-]');if(g)g.innerHTML=vehLayer(f)})}
+const etaMin=v=>{const km=(1-v.prog)*routeKm(v.route);return Math.max(2,Math.round(km/42*60+3))};
+
+/* ---------- views ---------- */
+VIEWS.home=()=>{
+ const used=new Set(S.inv.filter(i=>i.qty>0).map(i=>i.loc)).size;
+ const units=S.inv.reduce((a,b)=>a+b.qty,0);
+ const onRoad=S.veh.filter(v=>v.status==='route').length;
+ const pend=S.out.filter(o=>['new','picking','packed'].includes(o.status)).length;
+ return `<h1>${L('Today at the depot','今日仓库概览')}</h1><p class="sub">${L('Stock, open orders and vehicles, live. Click any module on the left.','库存、待处理订单和车辆实时情况。点左侧模块进入各功能。')}</p>
+ <div class="kpis"><div class="kpi"><b>${units.toLocaleString()}</b><span>${L('Units in stock','在库件数')}</span></div><div class="kpi"><b>${used}/${S.locs.length}</b><span>${L('Bins in use','已用库位')}</span></div><div class="kpi"><b>${S.inb.filter(i=>i.status!=='putaway').length}</b><span>${L('Inbound to receive','待收货入库单')}</span></div><div class="kpi"><b>${pend}</b><span>${L('Orders to ship','待发出库单')}</span></div><div class="kpi"><b>${onRoad}/${S.veh.length}</b><span>${L('Vehicles on road','在途车辆')}</span></div></div>
+ <div class="grid g2"><div class="map" data-map="home">${mapSVG('home')}</div>
+ <div class="card"><h2>${L('Needs attention','待处理事项')}</h2><div class="scroll"><table><tbody>
+ ${S.out.filter(o=>['new','picking','packed'].includes(o.status)).map(o=>`<tr><td class="mono">${o.id}</td><td>${esc(cust(o.cust).name)}</td><td>${badge(o.status)}</td></tr>`).join('')}
+ ${S.inb.filter(i=>i.status!=='putaway').map(i=>`<tr><td class="mono">${i.id}</td><td>${esc(cust(i.cust).name)}</td><td>${badge(i.status)}</td></tr>`).join('')}
+ ${S.inv.filter(i=>i.qty>0&&i.qty<10).map(i=>`<tr><td class="mono">${i.loc}</td><td>${esc(sku(i.sku).name)}</td><td><span class="b amber">${L('Low: ','低库存：')}${i.qty}</span></td></tr>`).join('')}
+ ${S.rma.filter(r=>r.status!=='done').map(r=>`<tr><td class="mono">${r.id}</td><td>${esc(cust(r.cust).name)}</td><td><span class="b amber">${L('Return to inspect','待质检退货')}</span></td></tr>`).join('')}
+ ${S.veh.filter(v=>v.status==='maint').map(v=>`<tr><td class="mono">${v.rego}</td><td>${esc(v.note||'')}</td><td>${badge('maint')}</td></tr>`).join('')}
+ </tbody></table></div></div></div>`;
+};
+
+VIEWS.locations=()=>{
+ const sel=S.selLoc,st=stockAt(sel);
+ const zones=[...new Set(S.locs.map(l=>l.zone))];
+ const zhtml=zones.map(z=>{const racks=[...new Set(S.locs.filter(l=>l.zone===z).map(l=>l.rack))];return `<div class="zone"><h3>${L('Zone','库区')} ${z}</h3><div class="racks">${racks.map(r=>{const ls=S.locs.filter(l=>l.zone===z&&l.rack===r);const lv=[...new Set(ls.map(l=>l.lvl))].sort((a,b)=>b-a);return `<div class="rack">${lv.map(v=>`<div class="lvl">${ls.filter(l=>l.lvl===v).map(l=>{const s=stockAt(l.code),q=s.reduce((a,b)=>a+b.qty,0);return `<button class="cell ${s.length?(q<10?'low':'has'):''} ${l.code===sel?'sel':''} ${S.newLocs.includes(l.code)?'new':''}" data-loc="${l.code}" title="${l.code}" aria-label="${l.code}"></button>`}).join('')}</div>`).join('')}<i>${z}-${String(r).padStart(2,'0')}</i></div>`}).join('')}</div></div>`}).join('');
+ return `<h1>${L('Bin locations','库位管理')}</h1><p class="sub">${L('Create zones, racks and bins, then print barcode labels. Code format: zone-rack-level-bin.','创建库区、货架和库位，并打印库位条码。编码规则：库区-货架-层-位。')}</p>
+ <div class="card" style="margin-bottom:16px"><h2>${L('Create locations','批量创建库位')}</h2><form class="form" id="locForm">
+ <label>${L('Zone','库区')}<input id="lz" value="C" maxlength="2"></label>
+ <label>${L('Racks from','货架从')}<input id="lr1" type="number" value="1" min="1" max="99"></label>
+ <label>${L('Racks to','货架到')}<input id="lr2" type="number" value="2" min="1" max="99"></label>
+ <label>${L('Levels','层数')}<input id="ll" type="number" value="3" min="1" max="9"></label>
+ <label>${L('Bins per level','每层库位数')}<input id="lb" type="number" value="4" min="1" max="9"></label>
+ <button class="btn pri" type="submit">${L('Create','生成库位')}</button></form><p class="note" id="locPrev"></p></div>
+ <div class="grid g2"><div class="card"><h2>${L('Warehouse layout','仓库布局')} <span class="note">· ${S.locs.length} ${L('bins','个库位')}</span></h2><div class="zones">${zhtml}</div>
+ <div class="legend"><span><i class="cell"></i>${L('Empty','空')}</span><span><i class="cell has"></i>${L('In use','有货')}</span><span><i class="cell low"></i>${L('Under 10 units','少于 10 件')}</span><span><i class="cell new"></i>${L('Just created','新建')}</span></div></div>
+ <div class="card"><h2>${L('Bin','库位')} ${sel}</h2>
+ <div class="label"><svg width="240" height="56" viewBox="0 0 240 56" aria-hidden="true">${bars(sel)}</svg><b>${sel}</b><span style="font-size:12px">SRM Warehousing &amp; Logistics</span></div>
+ <p><button class="btn sm" id="printBtn">${L('Print label','打印条码')}</button></p>
+ ${st.length?`<table><thead><tr><th>SKU</th><th>${L('Item','品名')}</th><th class="n">${L('Qty','数量')}</th></tr></thead><tbody>${st.map(i=>`<tr><td class="mono">${i.sku}</td><td>${esc(sku(i.sku).name)}<br><span class="note">${esc(cust(sku(i.sku).cust).name)}</span></td><td class="n">${i.qty}</td></tr>`).join('')}</tbody></table>`:`<p class="note">${L('This bin is empty.','该库位为空。')}</p>`}
+ </div></div>`;
+};
+function bars(t){let x=6,h='';for(const ch of ('*'+t+'*')){let c=ch.charCodeAt(0);for(let k=0;k<5;k++){const w=1+((c>>k)&1)*2;h+=`<rect x="${x}" y="2" width="${w}" height="52" fill="#000"/>`;x+=w+1+((c>>(k+1))&1)}x+=2}return h}
+
+const stabs=(key,arr,cur,list)=>`<div class="tabs">${[['all','All','全部'],...arr].map(([k,e,z])=>`<button class="btn sm ${cur===k?'on':''}" data-stab="${key}|${k}">${L(e,z)} (${k==='all'?list.length:list.filter(x=>x.status===k).length})</button>`).join('')}</div>`;
+VIEWS.inbound=()=>`<h1>${L('Inbound','入库管理')}</h1><p class="sub">${L('Advance shipping notices from customers. Receive and put away on the PDA.','客户预报的入库单。到货后在 PDA 上扫码收货并上架。')}</p>${stabs('inTab',[['expected','Expected','待到货'],['receiving','Receiving','收货中'],['putaway','Put away','已上架']],S.inTab,S.inb)}
+ <div class="card scroll" style="margin-bottom:16px"><table class="stack"><thead><tr><th>${L('Notice','入库单')}</th><th>${L('Customer','客户')}</th><th>${L('ETA','预计到货')}</th><th>${L('Lines','明细')}</th><th>${L('Status','状态')}</th><th></th></tr></thead><tbody>
+ ${S.inb.filter(i=>S.inTab==='all'||i.status===S.inTab).map(i=>`<tr><td class="mono">${i.id}</td><td>${esc(cust(i.cust).name)}</td><td class="nw">${esc(i.eta)}</td><td>${i.lines.map(l=>`<span class="mono">${l.sku}</span> ${l.got}/${l.qty}`).join('<br>')}</td><td>${badge(i.status)}</td><td>${i.status!=='putaway'?`<button class="btn sm" data-pdarecv="${i.id}">${L('Receive on PDA','PDA 收货')}</button>`:''}</td></tr>`).join('')}
+ </tbody></table></div>
+ <div class="card"><h2>${L('New inbound notice','新建入库单')}</h2><form class="form" id="inForm">
+ <label>${L('Customer','客户')}<select id="ic">${custOpts('C01')}</select></label>
+ <label>SKU<select id="is">${S.skus.filter(s=>s.cust==='C01').map(s=>`<option>${s.sku}</option>`).join('')}</select></label>
+ <label>${L('Qty','数量')}<input id="iq" type="number" value="50" min="1"></label>
+ <label>${L('ETA','预计到货')}<input id="ie" value="${L('Tomorrow 09:00','明天 09:00')}"></label>
+ <button class="btn pri" type="submit">${L('Create notice','创建')}</button></form></div>`;
+
+VIEWS.outbound=()=>{
+ const idle=S.veh.filter(v=>v.status==='idle');
+ return `<h1>${L('Outbound','出库管理')}</h1><p class="sub">${L('Group new orders into a pick wave, pick on the PDA, then dispatch to a vehicle. Dispatch creates the tracking number.','勾选新订单生成波次 → PDA 拣货打包 → 派车发运，发运时自动生成追踪单号。')}</p>${stabs('outTab',[['new','New','新订单'],['picking','Picking','拣货中'],['packed','Packed','已打包'],['dispatched','In transit','运输中'],['delivered','Delivered','已签收']],S.outTab,S.out)}
+ <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><button class="btn pri sm" id="waveBtn" ${S.sel.length?'':'disabled'}>${L('Create pick wave','生成波次')} (${S.sel.length})</button><span class="note">${L('Wave picking sorts all lines by bin so one walk picks several orders.','波次拣货会把多张订单按库位排序，一趟走完拣多单。')}</span></div>
+ <div class="card scroll" style="margin-bottom:16px"><table class="stack"><thead><tr><th></th><th>${L('Order','出库单')}</th><th>${L('Customer','客户')}</th><th>${L('Deliver to','收货地址')}</th><th>${L('Lines','明细')}</th><th>${L('Status','状态')}</th><th>${L('Tracking','追踪号')}</th><th></th></tr></thead><tbody>
+ ${S.out.filter(o=>S.outTab==='all'||o.status===S.outTab).map(o=>`<tr><td>${o.status==='new'?`<input type="checkbox" data-sel="${o.id}" ${S.sel.includes(o.id)?'checked':''} aria-label="${o.id}" style="width:20px;min-height:20px">`:''}</td><td class="mono">${o.id}${o.wave?`<br><span class="note">${o.wave}</span>`:''}</td><td>${esc(cust(o.cust).name)}</td><td>${esc(o.to)}, ${esc(L(DEST[o.dest].en,DEST[o.dest].zh))}</td><td>${o.lines.map(l=>`<span class="mono">${l.sku}</span> ×${l.qty}`).join('<br>')}</td><td>${badge(o.status)}</td><td>${o.con?`<a href="#track" data-trk="${o.con}" class="mono">${o.con}</a>`:'—'}</td><td>${
+  o.status==='new'?`<button class="btn sm" data-release="${o.id}">${L('Release to pick','下发拣货')}</button>`:
+  o.status==='picking'?`<button class="btn sm" data-pdapick="${o.id}">${L('Pick on PDA','PDA 拣货')}</button>`:
+  o.status==='packed'?(idle.length?`<select data-dispatch="${o.id}" aria-label="${L('Vehicle','车辆')}" style="min-height:34px;font-size:14px"><option value="">${L('Dispatch to…','派车…')}</option>${idle.map(v=>`<option value="${v.id}">${v.rego} · ${esc(v.driver)}</option>`).join('')}</select>`:`<span class="note">${L('No vehicle free','暂无空闲车辆')}</span>`):''}</td></tr>`).join('')}
+ </tbody></table></div>
+ <div class="card"><h2>${L('New outbound order','新建出库单')}</h2><form class="form" id="outForm">
+ <label>${L('Customer','客户')}<select id="oc">${custOpts('C02')}</select></label>
+ <label>SKU<select id="os">${S.skus.filter(s=>s.cust==='C02').map(s=>`<option>${s.sku}</option>`).join('')}</select></label>
+ <label>${L('Qty','数量')}<input id="oq" type="number" value="10" min="1"></label>
+ <label>${L('Receiver','收货人')}<input id="ot" value="Café Nineteen, 19 Station St"></label>
+ <label>${L('Suburb','区域')}<select id="od">${Object.entries(DEST).map(([k,d])=>`<option value="${k}">${L(d.en,d.zh)}</option>`).join('')}</select></label>
+ <button class="btn pri" type="submit">${L('Create order','创建')}</button></form></div>`;
+};
+
+VIEWS.inventory=()=>{
+ const f=S.invF||{c:'',q:''};
+ const rows=S.inv.filter(i=>i.qty>0&&(!f.c||sku(i.sku).cust===f.c)&&(!f.q||(i.sku+sku(i.sku).name+i.loc).toLowerCase().includes(f.q.toLowerCase()))).sort((a,b)=>a.sku.localeCompare(b.sku)||a.loc.localeCompare(b.loc));
+ return `<h1>${L('Inventory','库存查询')}</h1><p class="sub">${L('Stock by customer, SKU and bin, with every movement logged.','按客户、SKU、库位查看实时库存，所有库存变动都有记录。')}</p>
+ <div class="grid g2"><div class="card"><form class="form" id="invForm" style="margin-bottom:12px"><label>${L('Customer','客户')}<select id="fc"><option value="">${L('All customers','全部客户')}</option>${custOpts(f.c)}</select></label><label>${L('Search SKU, item or bin','搜索 SKU / 品名 / 库位')}<input id="fq" value="${esc(f.q)}" placeholder="KCC, A-03…"></label></form>
+ <div class="scroll"><table class="stack"><thead><tr><th>SKU</th><th>${L('Item','品名')}</th><th>${L('Customer','客户')}</th><th>${L('Bin','库位')}</th><th class="n">${L('Qty','数量')}</th><th class="n">${L('Age (days)','库龄（天）')}</th></tr></thead><tbody>
+ ${rows.map(i=>`<tr><td class="mono">${i.sku}</td><td>${esc(sku(i.sku).name)}</td><td>${esc(cust(sku(i.sku).cust).name)}</td><td class="mono"><a href="#locations" data-goloc="${i.loc}">${i.loc}</a></td><td class="n">${i.qty<10?`<span class="warn">${i.qty}</span>`:i.qty}</td><td class="n">${i.d>90?`<span class="warn">${i.d}</span>`:i.d}</td></tr>`).join('')||`<tr><td colspan="6" class="note">${L('No stock matches.','没有匹配的库存。')}</td></tr>`}
+ </tbody></table></div></div>
+ <div class="grid" style="align-content:start"><div class="card"><h2>${L('Inventory aging','库龄分布')}</h2>${aging(rows)}</div><div class="card"><h2>${L('Stock movements','库存流水')}</h2><div class="scroll"><table><thead><tr><th>${L('Time','时间')}</th><th>${L('Type','类型')}</th><th>SKU</th><th>${L('Bin','库位')}</th><th class="n">${L('Qty','数量')}</th></tr></thead><tbody>
+ ${S.log.slice(0,10).map(m=>`<tr><td class="nw">${m.t}</td><td>${esc(m.type)}</td><td class="mono">${m.sku}</td><td class="mono">${m.loc}</td><td class="n" style="color:${m.qty<0?'var(--red)':'var(--green)'}">${m.qty>0?'+':''}${m.qty}</td></tr>`).join('')}
+ </tbody></table></div></div></div></div>`;
+};
+
+
+function aging(rows){const B=[['0–30',0,30],['31–60',31,60],['61–90',61,90],['90+',91,1e9]].map(([n,a,b])=>[n,rows.filter(i=>i.d>=a&&i.d<=b).reduce((x,y)=>x+y.qty,0)]);const T=B.reduce((a,b)=>a+b[1],0)||1;
+ return B.map(([n,q],i)=>`<div style="display:grid;grid-template-columns:4.5em minmax(0,1fr) 4em;gap:10px;align-items:center;margin:6px 0"><span class="nw">${n} ${L('d','天')}</span><span style="background:var(--panel);border-radius:4px;height:18px"><span style="display:block;height:100%;width:${(q/T*100).toFixed(1)}%;background:${i===3?'var(--coral)':'var(--blue)'};border-radius:4px"></span></span><span class="n nw" style="text-align:right">${q}</span></div>`).join('')+`<p class="note">${L('Stock over 90 days is flagged so you can charge long-term storage or ask the customer to clear it.','超过 90 天的库存会标出，可加收长期仓租或提醒客户清货。')}</p>`}
+
+VIEWS.returns=()=>`<h1>${L('Returns','退货管理')}</h1><p class="sub">${L('Receive returned parcels, inspect them, put good stock back and hold damaged stock.','退货到仓后质检：良品重新上架，不良品放入隔离区待客户处理。')}</p>
+ <div class="card scroll"><table class="stack"><thead><tr><th>${L('Return','退货单')}</th><th>${L('Customer','客户')}</th><th>${L('Original order','原订单')}</th><th>SKU</th><th class="n">${L('Qty','数量')}</th><th>${L('Reason','原因')}</th><th>${L('Result','结果')}</th></tr></thead><tbody>
+ ${S.rma.map(r=>`<tr><td class="mono">${r.id}</td><td>${esc(cust(r.cust).name)}</td><td class="mono">${r.order}</td><td class="mono">${r.sku}</td><td class="n">${r.qty}</td><td>${esc(L(r.reason,r.rz))}</td><td>${r.status==='done'?(r.result==='good'?`<span class="b green">${L('Restocked','已上架')}</span>`:`<span class="b red">${L('Held: QC-HOLD','已隔离 QC-HOLD')}</span>`):`<span class="nw"><button class="btn sm" data-rma="${r.id}|good">${L('Good, restock','良品上架')}</button> <button class="btn sm" data-rma="${r.id}|bad">${L('Damaged, hold','不良品隔离')}</button></span>`}</td></tr>`).join('')}
+ </tbody></table></div>
+ <div class="card" style="margin-top:16px"><h2>${L('New return','新建退货单')}</h2><form class="form" id="rmaForm"><label>${L('Customer','客户')}<select id="rc">${custOpts('C02')}</select></label><label>SKU<select id="rs">${S.skus.filter(s=>s.cust==='C02').map(s=>`<option>${s.sku}</option>`).join('')}</select></label><label>${L('Qty','数量')}<input id="rq" type="number" value="1" min="1"></label><label>${L('Reason','原因')}<input id="rr" value="${L('Not as described','与描述不符')}"></label><button class="btn pri" type="submit">${L('Create','创建')}</button></form></div>`;
+
+function bill(cid){const r=S.rates,b=S.base[cid],my=S.skus.filter(x=>x.cust===cid).map(x=>x.sku);
+ const bins=new Set(S.inv.filter(i=>i.qty>0&&my.includes(i.sku)).map(i=>i.loc)).size;
+ const lines=[[L('Storage','仓租'),`${bins} ${L('bins × 4.3 weeks','个库位 × 4.3 周')}`,bins*4.3,r.store],[L('Inbound handling','入库操作'),L('units received','件'),b.inU,r.inUnit],[L('Outbound orders','出库订单'),L('orders','单'),b.ord,r.order],[L('Pick & pack','拣货包装'),L('units picked','件'),b.pickU,r.pick],[L('Delivery','配送'),L('drops','票'),b.drop,r.drop]];
+ const sub=lines.reduce((a,l)=>a+l[2]*l[3],0);return{lines,sub,gst:sub*.1}}
+const money=n=>'A$'+n.toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
+function billTable(cid){const B=bill(cid);return `<table><thead><tr><th>${L('Charge','费用项')}</th><th class="n">${L('Volume','数量')}</th><th class="n">${L('Rate','单价')}</th><th class="n">${L('Amount','金额')}</th></tr></thead><tbody>${B.lines.map(l=>`<tr><td>${l[0]}<br><span class="note">${l[1]}</span></td><td class="n">${Math.round(l[2]*10)/10}</td><td class="n">${money(l[3])}</td><td class="n">${money(l[2]*l[3])}</td></tr>`).join('')}<tr><td colspan="3">${L('Subtotal','小计')}</td><td class="n">${money(B.sub)}</td></tr><tr><td colspan="3">GST 10%</td><td class="n">${money(B.gst)}</td></tr><tr><td colspan="3"><b>${L('Total','合计')}</b></td><td class="n"><b>${money(B.sub+B.gst)}</b></td></tr></tbody></table>`}
+VIEWS.billing=()=>{const cid=S.billC||'C01',r=S.rates;
+ return `<h1>${L('Billing','仓储计费')}</h1><p class="sub">${L('Storage and handling charges are worked out from the rate card and this month’s activity. Customers see the same statement in their portal.','仓租和操作费按价卡和本月作业量自动计算，客户在门户里看到同一份账单。')}</p>
+ <div class="kpis">${S.custs.map(c=>`<div class="kpi"><b>${money(bill(c.id).sub)}</b><span>${esc(c.name)} · ${L('Dec so far, ex GST','12 月至今，不含 GST')}</span></div>`).join('')}</div>
+ <div class="grid g2"><div class="card scroll"><div class="tabs">${S.custs.map(c=>`<button class="btn sm ${cid===c.id?'on':''}" data-billc="${c.id}">${esc(c.name)}</button>`).join('')}</div>${billTable(cid)}</div>
+ <div class="card"><h2>${L('Rate card','价卡')}</h2><form class="form" id="rateForm" style="grid-template-columns:repeat(auto-fit,minmax(8em,1fr))">
+ ${[['store','Storage / bin / week','仓租 / 库位 / 周'],['inUnit','Inbound / unit','入库 / 件'],['order','Outbound / order','出库 / 单'],['pick','Pick & pack / unit','拣货包装 / 件'],['drop','Delivery / drop','配送 / 票']].map(([k,e,z])=>`<label>${L(e,z)} (A$)<input data-rate="${k}" type="number" step="0.05" min="0" value="${r[k]}"></label>`).join('')}</form><p class="note">${L('Change a rate and every statement updates. Rates can also be set per customer.','改价卡后所有账单即时更新，也可以按客户单独设价。')}</p></div></div>
+ <p class="sample">${L('Monthly volumes are sample figures.','本月作业量为样例数据。')}</p>`};
+
+/* ---------- PDA ---------- */
+function pdaScreen(){
+ const p=S.pda;
+ const head=(t,back=true)=>`<div class="phd">${back?`<button data-pda="menu" aria-label="${L('Back','返回')}">‹</button>`:''}<span>${t}</span></div>`;
+ const scan=(ph,hint)=>`<div class="scanrow"><input id="pin" placeholder="${ph}" autocomplete="off"><button class="btn sm pri" data-pdago>OK</button></div><button class="btn sm" data-sim="${esc(hint)}">${L('Simulate scan','模拟扫码')}: ${esc(hint)}</button>${p.err?`<div class="err">${esc(p.err)}</div>`:''}${p.msg?`<div class="ok">${esc(p.msg)}</div>`:''}`;
+ if(p.s==='menu')return head(L('PDA-01 · Ana','PDA-01 · Ana'),false)+`<div class="pbody">${p.msg?`<div class="ok">${esc(p.msg)}</div>`:''}
+  <button class="tile" data-pda="recvList"><b>${L('Receive & put away','收货上架')}</b><span>${S.inb.filter(i=>i.status!=='putaway').length} ${L('notices open','张入库单待收')}</span></button>
+  <button class="tile" data-pda="pickList"><b>${L('Pick','拣货')}</b><span>${S.out.filter(o=>o.status==='picking').length} ${L('orders to pick','张出库单待拣')}</span></button>
+  <button class="tile" data-pda="look"><b>${L('Lookup / count','查询 / 盘点')}</b><span>${L('Scan a bin or item','扫库位或商品')}</span></button></div>`;
+ if(p.s==='recvList'||p.s==='pickList'){const list=p.s==='recvList'?S.inb.filter(i=>i.status!=='putaway'):S.out.filter(o=>o.status==='picking');return head(p.s==='recvList'?L('Choose notice','选择入库单'):L('Choose order','选择出库单'))+`<div class="pbody">${list.map(d=>`<button class="tile" data-doc="${d.id}"><b class="mono">${d.id}</b><span>${esc(cust(d.cust).name)} · ${d.lines.length} ${L('lines','行')}</span></button>`).join('')||`<p class="note">${L('Nothing waiting.','暂无任务。')}</p>`}</div>`}
+ if(p.s==='recv'){const d=S.inb.find(i=>i.id===p.doc),ln=d.lines.find(l=>l.got<l.qty);
+  if(!ln)return head(d.id)+`<div class="pbody"><div class="ok">${L('All lines received and put away.','全部收货上架完成。')}</div><button class="btn pri" data-pda="menu">${L('Done','完成')}</button></div>`;
+  const stepTxt=[L('Scan item barcode','扫商品条码'),L('Confirm quantity','确认数量'),L('Scan bin to put away','扫上架库位')][p.k];
+  const hint=[sku(ln.sku).bc,String(ln.qty-ln.got),p.bin][p.k];
+  return head(d.id)+`<div class="pbody"><div class="step"><span class="note">${esc(sku(ln.sku).name)}</span><big class="mono">${ln.sku}</big><span class="note">${L('Expected','应收')} ${ln.qty-ln.got} · ${L('suggested bin','建议库位')} <b>${p.bin}</b></span></div><b>${L('Step','步骤')} ${p.k+1}/3 · ${stepTxt}</b>${scan(stepTxt,hint)}</div>`}
+ if(p.s==='pick'){const o=S.out.find(x=>x.id===p.doc),ln=o.lines.find(l=>l.got<l.qty);
+  if(!ln)return head(o.id)+`<div class="pbody"><div class="ok">${L('Picked and packed. Ready to dispatch.','拣货打包完成，可以派车发运。')}</div><button class="btn pri" data-pda="menu">${L('Done','完成')}</button></div>`;
+  const src=S.inv.filter(i=>i.sku===ln.sku&&i.qty>0).sort((a,b)=>b.qty-a.qty)[0];
+  if(!src)return head(o.id)+`<div class="pbody"><div class="err">${L('No stock for','无库存：')} ${ln.sku}</div></div>`;
+  p.from=src.loc;
+  const stepTxt=[L('Go to bin and scan it','到库位并扫码'),L('Scan item barcode','扫商品条码'),L('Confirm quantity','确认数量')][p.k];
+  const hint=[src.loc,sku(ln.sku).bc,String(ln.qty-ln.got)][p.k];
+  return head(o.id)+`<div class="pbody"><div class="step"><span class="note">${L('Go to','前往')}</span><big class="mono">${src.loc}</big><span class="note">${esc(sku(ln.sku).name)} · ${L('pick','拣')} <b>${ln.qty-ln.got}</b> · ${L('in bin','库位存量')} ${src.qty}</span></div><b>${L('Step','步骤')} ${p.k+1}/3 · ${stepTxt}</b>${scan(stepTxt,hint)}</div>`}
+ if(p.s==='look'){const r=p.res;return head(L('Lookup / count','查询 / 盘点'))+`<div class="pbody">${scan(L('Bin or item barcode','库位或商品条码'),p.res?.hint||'A-03-1-1')}${r?`<div class="step"><big class="mono">${esc(r.title)}</big>${r.rows.map(i=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span class="mono">${r.byLoc?i.sku:i.loc}</span><span>${i.qty} <button class="btn sm" data-count="${i.sku}|${i.loc}">${L('Count','盘点')}</button></span></div>`).join('')||`<span class="note">${L('Empty','空')}</span>`}</div>`:''}</div>`}
+ return '';
+}
+VIEWS.pda=()=>`<h1>${L('PDA scanner','PDA 扫码作业')}</h1><p class="sub">${L('What warehouse staff see on an Android handheld. Type a barcode and press OK, or tap “Simulate scan”.','仓库员工在 Android 手持 PDA 上看到的界面。输入条码按 OK，或点“模拟扫码”。')}</p>
+ <div class="phonewrap"><div class="phone"><div class="scr"><div class="sbar"><span>${hhmm()}</span><span>4G · 82%</span></div><div id="pdaScr" style="display:flex;flex-direction:column;flex:1;min-height:0">${pdaScreen()}</div></div></div>
+ <div class="card"><h2>${L('How it works','作业流程')}</h2><ol style="margin:0 0 14px;padding-left:20px"><li>${L('Receive: scan item, confirm qty, scan the bin. Stock goes up in that bin.','收货上架：扫商品 → 确认数量 → 扫库位，库存即时增加。')}</li><li>${L('Pick: the PDA sends you to the bin with most stock; scan bin, item, qty. Wrong scans are blocked.','拣货：系统指引到库位，扫库位 → 扫商品 → 确认数量，扫错会拦截提示。')}</li><li>${L('Lookup and count: scan a bin or item to see stock, correct a count on the spot.','查询盘点：扫库位或商品查看库存，可现场修正数量。')}</li></ol>
+ <p class="note">${L('Works in the browser of Zebra, Urovo and similar PDAs using their built-in scanner. Changes appear in Inventory straight away.','直接在 Zebra、Urovo 等 PDA 的浏览器中运行，使用自带扫描头，无需安装。操作结果实时同步到库存页面。')}</p>
+ <h2 style="margin-top:16px">${L('Recent scans','最近操作')}</h2><table><tbody>${S.log.slice(0,6).map(m=>`<tr><td class="nw">${m.t}</td><td>${esc(m.type)}</td><td class="mono">${m.sku}</td><td class="mono">${m.loc}</td><td class="n">${m.qty>0?'+':''}${m.qty}</td></tr>`).join('')}</tbody></table></div></div>`;
+function pdaRefresh(){const el=$('#pdaScr');if(el){el.innerHTML=pdaScreen();const i=$('#pin');if(i)i.focus({preventScroll:true})}else render()}
+function pdaSubmit(val){
+ const p=S.pda;p.err='';p.msg='';val=String(val).trim();
+ if(p.s==='recv'){const d=S.inb.find(i=>i.id===p.doc),ln=d.lines.find(l=>l.got<l.qty),s=sku(ln.sku);
+  if(p.k===0){if(val!==s.bc&&val.toUpperCase()!==s.sku){p.err=L('Wrong item. Expected ','商品不符，应为 ')+s.sku;return}p.k=1}
+  else if(p.k===1){const q=parseInt(val,10);if(!(q>0&&q<=ln.qty-ln.got)){p.err=L('Quantity must be 1 to ','数量应在 1 到 ')+(ln.qty-ln.got);return}p.q=q;p.k=2}
+  else{const loc=val.toUpperCase();if(!S.locs.some(l=>l.code===loc)){p.err=L('Unknown bin ','库位不存在：')+loc;return}
+   addStock(ln.sku,loc,p.q);ln.got+=p.q;logMv(L('Put away','上架'),ln.sku,p.q,loc);d.status=d.lines.every(l=>l.got>=l.qty)?'putaway':'receiving';p.msg=`+${p.q} ${ln.sku} → ${loc}`;p.k=0;p.bin=emptyBin()}}
+ else if(p.s==='pick'){const o=S.out.find(x=>x.id===p.doc),ln=o.lines.find(l=>l.got<l.qty),s=sku(ln.sku);
+  if(p.k===0){if(val.toUpperCase()!==p.from){p.err=L('Wrong bin. Go to ','库位错误，请到 ')+p.from;return}p.k=1}
+  else if(p.k===1){if(val!==s.bc&&val.toUpperCase()!==s.sku){p.err=L('Wrong item. Expected ','商品不符，应为 ')+s.sku;return}p.k=2}
+  else{const q=parseInt(val,10),src=S.inv.find(i=>i.sku===ln.sku&&i.loc===p.from),max=Math.min(ln.qty-ln.got,src.qty);if(!(q>0&&q<=max)){p.err=L('Quantity must be 1 to ','数量应在 1 到 ')+max;return}
+   src.qty-=q;ln.got+=q;logMv(L('Pick','拣货'),ln.sku,-q,p.from);p.msg=`−${q} ${ln.sku} ← ${p.from}`;p.k=0;if(o.lines.every(l=>l.got>=l.qty)){o.status='packed';o.ev.packed=hhmm()}}}
+ else if(p.s==='look'){const v=val.toUpperCase();
+  if(S.locs.some(l=>l.code===v))p.res={title:v,rows:stockAt(v),byLoc:true,hint:v};
+  else{const s=S.skus.find(x=>x.bc===val||x.sku===v);if(!s){p.err=L('Not found: ','未找到：')+val;return}p.res={title:s.sku,rows:S.inv.filter(i=>i.sku===s.sku&&i.qty>0),byLoc:false,hint:s.bc}}}
+}
+
+/* ---------- TMS ---------- */
+const vdot=v=>v.status==='maint'?'var(--red)':v.status==='idle'?'var(--green)':'var(--coral)';
+const days=d=>Math.round((new Date(d+'T00:00:00')-new Date(new Date().toDateString()))/864e5);
+function fleetList(){return S.veh.map(v=>{const o=v.job&&S.out.find(x=>x.id===v.job);const rd=days(v.regoExp),sd=days(v.service);
+ const info=v.status==='route'?`${L('To','前往')} ${L(DEST[v.route].en,DEST[v.route].zh)} · ${L('ETA','预计')} ${etaMin(v)} ${L('min','分钟')} · ${o?o.con:''}`:v.status==='back'?L('Returning to depot','返回仓库'):v.status==='maint'?esc(v.note||''):L('Ready at depot','在仓库待命');
+ return `<button class="veh ${S.selVeh===v.id?'on':''}" data-veh="${v.id}"><span class="dot" style="background:${vdot(v)}"></span><span><b class="mono">${v.rego}</b> · ${esc(v.model)}<br><span class="note">${L('Driver','司机')}: ${esc(v.driver)}</span></span>${badge(v.status)}<small>${info}<br>${L('Fuel','油量')} ${v.fuel}% · ${L('Odometer','里程')} ${v.odo.toLocaleString()} km · ${rd<60?`<span class="warn">${L('Rego due in','Rego 剩')} ${rd} ${L('days','天')}</span>`:`Rego ${v.regoExp}`} · ${sd<14?`<span class="warn">${L('Service due','保养到期')} ${sd<=0?L('today','今天'):sd+L(' days',' 天')}</span>`:`${L('Service','保养')} ${v.service}`}</small></button>`}).join('')}
+VIEWS.fleet=()=>`<h1>${L('Fleet & live map','车辆与实时地图')}</h1><p class="sub">${L('Driver phones report GPS every 30 seconds. Click a vehicle to follow it.','司机手机 App 每 30 秒上报一次 GPS。点车辆可在地图上高亮。')}</p>
+ <div class="kpis">${['route','idle','maint'].map(k=>`<div class="kpi"><b>${S.veh.filter(v=>v.status===k||(k==='route'&&v.status==='back')).length}</b><span>${L(SL[k][0],SL[k][1])}</span></div>`).join('')}<div class="kpi"><b>${S.out.filter(o=>o.status==='delivered').length}</b><span>${L('Delivered today','今日已签收')}</span></div></div>
+ <div class="grid g2"><div class="map" data-map="fleet">${mapSVG('fleet')}</div><div class="vlist" id="fleetList">${fleetList()}</div></div>
+ <div class="card scroll" style="margin-top:16px"><h2>${L('Today’s deliveries','今日配送')}</h2><table class="stack"><thead><tr><th>${L('Tracking','追踪号')}</th><th>${L('Customer','客户')}</th><th>${L('Deliver to','收货地址')}</th><th>${L('Vehicle','车辆')}</th><th>${L('Status','状态')}</th></tr></thead><tbody>
+ ${S.out.filter(o=>o.con).map(o=>`<tr><td><a href="#track" data-trk="${o.con}" class="mono">${o.con}</a></td><td>${esc(cust(o.cust).name)}</td><td>${esc(o.to)}, ${L(DEST[o.dest].en,DEST[o.dest].zh)}</td><td class="mono">${vehOf(o.veh).rego}</td><td>${badge(o.status)}</td></tr>`).join('')}</tbody></table></div>`;
+
+/* ---------- customer portal ---------- */
+VIEWS.portal=()=>{
+ if(!S.portal)return `<div style="max-width:420px;margin:4vh auto"><h1>${L('View as customer','以客户身份查看')}</h1><p class="sub">${L('Each customer sees only their own stock and orders.','每个客户只能看到自己的库存和订单。')}</p><form class="card" id="loginForm" style="display:grid;gap:12px">
+ <label>${L('Account','账号')}<select id="pc">${S.custs.map(c=>`<option value="${c.id}">${esc(c.name)} (${c.id.toLowerCase()}@demo)</option>`).join('')}</select></label>
+ <label>${L('Password','密码')}<input type="password" value="demo1234" autocomplete="off"></label>
+ <button class="btn pri" type="submit">${L('Sign in','登录')}</button><p class="note">${L('Demo accounts, any password works.','演示账号，密码任意。')}</p></form></div>`;
+ const c=cust(S.portal),my=S.skus.filter(s=>s.cust===c.id),tab=S.ptab||'stock';
+ const orders=S.out.filter(o=>o.cust===c.id),inb=S.inb.filter(i=>i.cust===c.id);
+ return `<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:start"><div><h1>${esc(c.name)}</h1><p class="sub">${L('Customer portal · signed in as ','客户门户 · 当前登录 ')}${c.id.toLowerCase()}@demo</p></div>${user&&user.role==='admin'?`<button class="btn sm" id="logout">${L('Switch customer','切换客户视图')}</button>`:''}</div>
+ <div class="kpis"><div class="kpi"><b>${my.reduce((a,s)=>a+stockOf(s.sku),0)}</b><span>${L('Units in stock','在库件数')}</span></div><div class="kpi"><b>${my.length}</b><span>SKU</span></div><div class="kpi"><b>${orders.filter(o=>o.status!=='delivered').length}</b><span>${L('Open orders','进行中订单')}</span></div><div class="kpi"><b>${inb.filter(i=>i.status!=='putaway').length}</b><span>${L('Inbound expected','待到货入库')}</span></div></div>
+ <div class="tabs">${[['stock','Stock','库存'],['orders','Orders','出库订单'],['inbound','Inbound','入库单'],['bill','Statement','账单']].map(([k,e,z])=>`<button class="btn sm ${tab===k?'on':''}" data-ptab="${k}">${L(e,z)}</button>`).join('')}</div>
+ <div class="card scroll">${tab==='stock'?`<table class="stack"><thead><tr><th>SKU</th><th>${L('Item','品名')}</th><th class="n">${L('Available','可用库存')}</th></tr></thead><tbody>${my.map(s=>`<tr><td class="mono">${s.sku}</td><td>${esc(s.name)}</td><td class="n">${stockOf(s.sku)<10?`<span class="warn">${stockOf(s.sku)}</span>`:stockOf(s.sku)}</td></tr>`).join('')}</tbody></table>`
+ :tab==='orders'?`<table class="stack"><thead><tr><th>${L('Order','订单')}</th><th>${L('Deliver to','收货地址')}</th><th>${L('Status','状态')}</th><th>${L('Tracking','追踪')}</th></tr></thead><tbody>${orders.map(o=>`<tr><td class="mono">${o.id}</td><td>${esc(o.to)}</td><td>${badge(o.status)}</td><td>${o.con?`<a href="#track" data-trk="${o.con}" class="mono">${o.con}</a>`:'—'}</td></tr>`).join('')}</tbody></table>`
+ :tab==='bill'?`<h2>${L('December statement (to date)','12 月账单（截至今天）')}</h2>${billTable(c.id)}`:`<table class="stack"><thead><tr><th>${L('Notice','入库单')}</th><th>ETA</th><th>${L('Received','已收')}</th><th>${L('Status','状态')}</th></tr></thead><tbody>${inb.map(i=>`<tr><td class="mono">${i.id}</td><td>${esc(i.eta)}</td><td>${i.lines.map(l=>`${l.sku} ${l.got}/${l.qty}`).join('<br>')}</td><td>${badge(i.status)}</td></tr>`).join('')||`<tr><td colspan="4" class="note">${L('No inbound notices.','暂无入库单。')}</td></tr>`}</tbody></table>`}</div>`;
+};
+
+/* ---------- tracking ---------- */
+function trackResult(){
+ const o=orderByCon(S.track);
+ if(!o)return `<p class="err">${L('We couldn’t find that tracking number. Check it and try again.','未找到该追踪单号，请核对后重试。')}</p>`;
+ const v=vehOf(o.veh),live=o.status==='dispatched'&&v.status==='route'&&v.job===o.id;
+ const out=live&&v.prog>.55;
+ const steps=[['received','Order received','订单已接收',o.ev.received],['packed','Picked & packed','已拣货打包',o.ev.packed],['pickedup','Collected by driver','司机已取件 · Wetherill Park',o.ev.pickedup],['transit','In transit','运输中',o.ev.pickedup&&(live||o.ev.delivered)?'':null],['out','Out for delivery','派送中',out||o.ev.delivered?'':null],['delivered','Delivered','已签收',o.ev.delivered]];
+ let cur=steps.reduce((a,s,i)=>s[3]!=null?i:a,0);
+ const head=o.status==='delivered'?[L('Delivered','已签收'),L('Today at ','今天 ')+o.ev.delivered+L(', left at front door. Photo on file.',' 送达，已拍照留证。')]:live?[out?L('Out for delivery','派送中'):L('On its way','运输中'),L('Arriving in about ','预计约 ')+etaMin(v)+L(' minutes',' 分钟后送达')]:[L('In transit','运输中'),L('Expected today','预计今天送达')];
+ return `<div class="thead"><div><span class="note">${L('Tracking number','追踪单号')} <span class="mono">${o.con}</span></span><big id="tHead">${head[0]}</big><span id="tEta">${head[1]}</span></div><div class="note">${L('To','寄往')} ${L(DEST[o.dest].en,DEST[o.dest].zh)} NSW · ${o.lines.reduce((a,l)=>a+l.qty,0)} ${L('items','件')}</div></div>
+ <div class="grid g2"><div class="map" data-map="trk" data-focus="${live?v.id:''}">${mapSVG('trk',live?v:{route:o.dest})}</div>
+ <div class="card"><ul class="line">${steps.map((s,i)=>`<li class="${i<cur||(i===cur&&o.status==='delivered')?'done':i===cur?'cur':''}"><b>${L(s[1],s[2])}</b><span>${s[3]?L('Today ','今天 ')+s[3]:i<=cur?L('Now','进行中'):''}</span></li>`).join('')}</ul>
+ ${live?`<p class="note">${L('Driver location updates every 30 seconds. Exact address is hidden for privacy.','司机位置每 30 秒更新，为保护隐私不显示精确地址。')}</p>`:''}</div></div>`;
+}
+VIEWS.track=()=>`<div class="trk"><h1>${L('Track your delivery','包裹追踪')}</h1><p class="sub">${L('Public page for receivers. No login needed.','给收货人用的公开页面，无需登录。')}${user?'':` · <a href="#login">${L('Staff / customer sign in','员工 / 客户登录')}</a>`}</p>
+ <form class="search" id="trkForm"><input id="tq" value="${esc(S.track)}" aria-label="${L('Tracking number','追踪单号')}" placeholder="SRM26031043"><button class="btn pri" type="submit">${L('Track','查询')}</button></form>
+ <div class="note" style="margin-bottom:14px">${L('Try: ','试试：')}${S.out.filter(o=>o.con).map(o=>`<a href="#track" data-trk="${o.con}" class="mono">${o.con}</a>`).join(' · ')}</div>
+ <div id="trkRes">${trackResult()}</div></div>`;
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button,a');if(!t)return;
+ const d=t.dataset;
+ if(d.loc){S.selLoc=d.loc;render();return}
+ if(d.goloc){S.selLoc=d.goloc}
+ if(d.trk){S.track=d.trk;if(view==='track'){e.preventDefault();render()}return}
+ if(d.veh){S.selVeh=d.veh;$('#fleetList').innerHTML=fleetList();bindMaps();return}
+ if(d.release){const o=S.out.find(x=>x.id===d.release);o.status='picking';toast(L('Released to pick: ','已下发拣货：')+o.id);render();return}
+ if(d.pdarecv){const i=S.inb.find(x=>x.id===d.pdarecv);S.pda={s:'recv',doc:i.id,k:0,bin:emptyBin()};i.status='receiving';location.hash='pda';return}
+ if(d.pdapick){S.pda={s:'pick',doc:d.pdapick,k:0};location.hash='pda';return}
+ if(d.ptab){S.ptab=d.ptab;render();return}
+ if(d.stab){const [k,v]=d.stab.split('|');S[k]=v;render();return}
+ if(d.billc){S.billC=d.billc;render();return}
+ if(t.id==='waveBtn'){const w='W-'+(++S.wave);S.sel.forEach(id=>{const o=S.out.find(x=>x.id===id);o.status='picking';o.wave=w});toast(L(`Wave ${w} created with ${S.sel.length} orders`,`已生成波次 ${w}，共 ${S.sel.length} 单`));S.sel=[];render();return}
+ if(d.rma){const [id,res]=d.rma.split('|'),r=S.rma.find(x=>x.id===id);const loc=res==='good'?(S.inv.find(i=>i.sku===r.sku&&i.qty>0)?.loc||emptyBin()):'QC-HOLD';addStock(r.sku,loc,r.qty);logMv(L('Return','退货入库'),r.sku,r.qty,loc);r.status='done';r.result=res;toast(res==='good'?L(`Restocked to ${loc}`,`已上架到 ${loc}`):L('Moved to QC-HOLD','已放入隔离区 QC-HOLD'));render();return}
+ if(t.id==='logout'){S.portal=null;render();return}
+ if(t.id==='hdrOut'){user=null;saveUser();S.portal=null;location.hash='login';go();return}
+ if(d.acct){const a=ACCTS.find(x=>x.u===d.acct);$('#lu').value=a.u;$('#lp').value=a.p;return}
+ if(t.id==='printBtn'){toast(L('Label sent to the label printer (demo)','已发送到条码打印机（演示）'));return}
+ if(d.pda){S.pda={s:d.pda};pdaRefresh();return}
+ if(d.doc){S.pda=S.pda.s==='recvList'?{s:'recv',doc:d.doc,k:0,bin:emptyBin()}:{s:'pick',doc:d.doc,k:0};const i=S.inb.find(x=>x.id===d.doc);if(i&&i.status==='expected')i.status='receiving';pdaRefresh();return}
+ if(d.sim!==undefined){pdaSubmit(d.sim);pdaRefresh();return}
+ if(d.pdago!==undefined){pdaSubmit($('#pin').value);pdaRefresh();return}
+ if(d.count){const [k,loc]=d.count.split('|');const r=S.inv.find(i=>i.sku===k&&i.loc===loc);const n=r.qty-1;logMv(L('Count adjust','盘点调整'),k,-1,loc);r.qty=n;S.pda.msg=L('Count saved: ','盘点已保存：')+`${k} @ ${loc} = ${n}`;pdaSubmit(S.pda.res.hint);pdaRefresh();return}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pin'){e.preventDefault();pdaSubmit(e.target.value);pdaRefresh()}});
+document.addEventListener('change',e=>{
+ const t=e.target;
+ if(t.dataset.dispatch&&t.value){const o=S.out.find(x=>x.id===t.dataset.dispatch),v=vehOf(t.value);o.status='dispatched';o.veh=v.id;o.con='SRM2603'+o.id.slice(-4);o.ev.pickedup=hhmm();Object.assign(v,{status:'route',route:o.dest,prog:0,dir:1,job:o.id});o.lines.forEach(l=>logMv(L('Dispatch','发运'),l.sku,0,'DOCK'));S.log.splice(0,o.lines.length);toast(L('Dispatched. Tracking number ','已发运，追踪单号 ')+o.con);render();return}
+ if(t.dataset.sel){const id=t.dataset.sel;S.sel=t.checked?[...S.sel,id]:S.sel.filter(x=>x!==id);const b=$('#waveBtn');b.disabled=!S.sel.length;b.textContent=L('Create pick wave','生成波次')+` (${S.sel.length})`;return}
+ if(t.dataset.rate){S.rates[t.dataset.rate]=Math.max(0,+t.value||0);const sc=window.scrollY;render();window.scrollTo(0,sc);return}
+ if(t.id==='ic'||t.id==='oc'||t.id==='rc'){const s=$(t.id==='ic'?'#is':t.id==='oc'?'#os':'#rs');s.innerHTML=S.skus.filter(x=>x.cust===t.value).map(x=>`<option>${x.sku}</option>`).join('');return}
+ if(t.id==='fc'){S.invF={c:t.value,q:$('#fq').value};render();return}
+});
+document.addEventListener('input',e=>{
+ if(e.target.id==='fq'){S.invF={c:$('#fc').value,q:e.target.value};const p=e.target.selectionStart;render();const f=$('#fq');f.focus();f.setSelectionRange(p,p)}
+ if(['lz','lr1','lr2','ll','lb'].includes(e.target.id))locPrev();
+});
+function locSpec(){const z=($('#lz').value||'C').toUpperCase().replace(/[^A-Z]/g,'').slice(0,2)||'C',r1=+$('#lr1').value||1,r2=Math.max(r1,+$('#lr2').value||r1),lv=Math.min(9,+$('#ll').value||1),bn=Math.min(9,+$('#lb').value||1);return{z,r1,r2,lv,bn,n:(r2-r1+1)*lv*bn}}
+function locPrev(){const p=$('#locPrev');if(!p)return;const s=locSpec();p.textContent=L(`Will create ${s.n} bins: ${s.z}-${String(s.r1).padStart(2,'0')}-1-1 to ${s.z}-${String(s.r2).padStart(2,'0')}-${s.lv}-${s.bn}`,`将生成 ${s.n} 个库位：${s.z}-${String(s.r1).padStart(2,'0')}-1-1 至 ${s.z}-${String(s.r2).padStart(2,'0')}-${s.lv}-${s.bn}`)}
+document.addEventListener('submit',e=>{
+ e.preventDefault();const id=e.target.id;
+ if(id==='locForm'){const s=locSpec();if(s.n>300){toast(L('Max 300 bins at once','一次最多 300 个库位'));return}let n=0;S.newLocs=[];for(let k=s.r1;k<=s.r2;k++)for(let l=1;l<=s.lv;l++)for(let b=1;b<=s.bn;b++){const code=`${s.z}-${String(k).padStart(2,'0')}-${l}-${b}`;if(!S.locs.some(x=>x.code===code)){S.locs.push({code,zone:s.z,rack:k,lvl:l,bin:b});S.newLocs.push(code);n++}}toast(n?L(`${n} bins created, labels ready to print`,`已生成 ${n} 个库位，条码可打印`):L('Those bins already exist','这些库位已存在'));if(n)S.selLoc=S.newLocs[0];render()}
+ if(id==='inForm'){const n='IN-'+(24019+S.inb.length-3);S.inb.unshift({id:n,cust:$('#ic').value,eta:$('#ie').value,status:'expected',lines:[{sku:$('#is').value,qty:Math.max(1,+$('#iq').value||1),got:0}]});toast(L('Created ','已创建 ')+n);render()}
+ if(id==='outForm'){const n='OUT-'+(31047+S.out.length-6);S.out.unshift({id:n,cust:$('#oc').value,to:$('#ot').value||'—',dest:$('#od').value,status:'new',lines:[{sku:$('#os').value,qty:Math.max(1,+$('#oq').value||1),got:0}],ev:{received:hhmm()}});toast(L('Created ','已创建 ')+n);render()}
+ if(id==='rmaForm'){const n='RMA-0'+(913+S.rma.length-3);S.rma.unshift({id:n,cust:$('#rc').value,order:'—',sku:$('#rs').value,qty:Math.max(1,+$('#rq').value||1),reason:$('#rr').value,rz:$('#rr').value,status:'expected'});toast(L('Created ','已创建 ')+n);render()}
+ if(id==='signin'){const a=ACCTS.find(x=>x.u===$('#lu').value.trim().toLowerCase()&&x.p===$('#lp').value);if(!a){$('#lerr').textContent=L('Wrong email or password. Use a demo account on the right.','账号或密码不对，请用右边的演示账号。');return}user={u:a.u,role:a.role,name:a.name,cust:a.cust};saveUser();S.ptab='stock';location.hash=a.role==='cust'?'portal':'home';go();return}
+ if(id==='loginForm'){S.portal=$('#pc').value;S.ptab='stock';render()}
+ if(id==='trkForm'){S.track=$('#tq').value.trim();$('#trkRes').innerHTML=trackResult();bindMaps()}
+});
+
+/* ---------- live simulation ---------- */
+setInterval(()=>{
+ S.veh.forEach(v=>{
+  if(v.status==='route'){v.prog+=.0012;if(v.prog>=1){v.prog=1;const o=S.out.find(x=>x.id===v.job);if(o){o.status='delivered';o.ev.delivered=hhmm()}v.job=null;v.status='back'}}
+  else if(v.status==='back'){v.prog-=.002;if(v.prog<=0){v.prog=0;v.status='idle';v.route=null}}
+  if(v.status==='route'||v.status==='back'){v.fuel=Math.max(5,v.fuel-.01);v.odo+=0}});
+ bindMaps();
+ if(view==='fleet'&&$('#fleetList'))$('#fleetList').innerHTML=fleetList();
+ if(view==='track'&&$('#trkRes')){const o=orderByCon(S.track);if(o){const v=vehOf(o.veh);const e=$('#tEta');if(e&&v.job===o.id&&v.status==='route')e.textContent=L('Arriving in about ','预计约 ')+etaMin(v)+L(' minutes',' 分钟后送达');if(o.status==='delivered'&&$('#tHead')?.textContent!==L('Delivered','已签收')){$('#trkRes').innerHTML=trackResult();bindMaps()}}}
+},1000);
+
+function setLang(){document.documentElement.lang=lang==='zh'?'zh':'en';$('#langBtn').textContent=lang==='zh'?'English':'中文';$('#resetBtn').textContent=L('Reset demo','重置演示');$('#brandSub').textContent=L('Warehouse & transport system · demo','仓储物流一体化系统 · 演示版');$('#sampleNote').textContent=L('All data is sample data','全部为样例数据')}
+$('#langBtn').addEventListener('click',()=>{lang=lang==='zh'?'en':'zh';try{localStorage.setItem('dl-lang',lang)}catch(e){}setLang();render()});
+$('#resetBtn').addEventListener('click',()=>{S=seed();if(user&&user.role==='cust')S.portal=user.cust;toast(L('Demo data reset','演示数据已重置'));render()});
+window.addEventListener('hashchange',go);
+setLang();go();
+}
+</script>
+</body>
+</html>
