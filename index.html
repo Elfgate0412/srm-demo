@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SRM WMS TMS demo</title>
-<meta name="claude:search" content="A clickable demo of a warehouse and transport management system with sample data. Manage bin locations, inbound and outbound orders and stock, scan on a simulated handheld PDA, watch delivery vans move on a live fleet map, and look up parcels on a public tracking page. Opens on a sign-in page with admin and customer demo accounts. Also called a WMS, TMS, 3PL portal or parcel tracker, bilingual in Chinese and English.">
+<meta name="claude:search" content="A clickable demo of a warehouse and transport management system with sample data. Manage bin locations, inbound and outbound orders and stock, scan on a simulated handheld PDA, watch delivery vans move on a live fleet map, look up parcels on a public tracking page, and track staff clock-ins and weekly timesheets. Opens on a sign-in page with admin and customer demo accounts. Also called a WMS, TMS, 3PL portal or parcel tracker, bilingual in Chinese and English.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -226,6 +226,15 @@ function seed(){
    {id:'RMA-0911',cust:'C03',order:'OUT-31030',sku:'SCP-HLM-M',qty:1,reason:'Damaged in transit',rz:'运输破损',status:'expected'},
    {id:'RMA-0909',cust:'C02',order:'OUT-31021',sku:'KCC-CUP-12',qty:3,reason:'Wrong item sent',rz:'发错货',status:'done',result:'good'}],
   rates:{store:6,inUnit:.35,order:3.5,pick:.25,drop:22},
+  staff:[
+   {id:'E01',name:'Ana Lopez',role:['Picker','拣货员'],rate:32.5,shift:'07:00–15:30',in:'06:52',out:null,how:'PDA',wk:[7.6,8.0,7.6,8.5,7.6],ok:false},
+   {id:'E02',name:'Ben Carter',role:['Forklift','叉车'],rate:35,shift:'07:00–15:30',in:'07:18',out:null,how:'PDA',wk:[8.0,8.5,9.0,8.0,8.5],ok:false},
+   {id:'E03',name:'Mei Lin',role:['Team lead','仓库主管'],rate:40,shift:'06:30–15:00',in:'06:25',out:null,how:'PDA',wk:[8.0,8.0,8.0,8.0,8.0],ok:true},
+   {id:'E04',name:'Raj Patel',role:['Picker','拣货员'],rate:32.5,shift:'07:00–15:30',in:null,out:null,how:'',wk:[7.6,7.6,0,7.6,7.6],ok:false,leave:[2]},
+   {id:'E05',name:'Jess Moore',role:['Receiving','收货员'],rate:32.5,shift:'11:00–19:30',in:null,out:null,how:'',wk:[7.6,7.6,7.6,7.6,7.6],ok:false},
+   {id:'E06',name:'Sam Nguyen',role:['Driver','司机'],rate:36,shift:'06:30–15:00',in:'06:28',out:null,how:'GPS',wk:[9.5,8.0,10.0,9.0,8.5],ok:false},
+   {id:'E07',name:'Priya Shah',role:['Driver','司机'],rate:36,shift:'06:30–15:00',in:'06:35',out:null,how:'GPS',wk:[8.0,8.0,8.0,8.5,8.0],ok:false},
+   {id:'E08',name:'Tom Walsh',role:['Driver','司机'],rate:34,shift:'07:00–15:30',in:'06:58',out:null,how:'GPS',wk:[7.6,7.6,8.0,7.6,7.6],ok:true}],
   base:{C01:{inU:640,ord:212,pickU:488,drop:174},C02:{inU:1260,ord:96,pickU:1830,drop:90},C03:{inU:410,ord:133,pickU:395,drop:121}},
   wave:1205,sel:[],inTab:'all',outTab:'all',
   newLocs:[],selLoc:'A-03-1-1',selVeh:'V1',portal:null,track:'SRM26031043',pda:{s:'menu'}};
@@ -243,8 +252,8 @@ const emptyBin=()=>S.locs.find(l=>!stockAt(l.code).length)?.code||'A-04-3-4';
 const custOpts=sel=>S.custs.map(c=>`<option value="${c.id}"${c.id===sel?' selected':''}>${esc(c.name)}</option>`).join('');
 
 /* ---------- nav ---------- */
-const IC={home:'<path d="M3 10 12 3l9 7v10H3z"/>',locations:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',inbound:'<path d="M12 3v12m-5-5 5 5 5-5M4 21h16"/>',outbound:'<path d="M12 15V3M7 8l5-5 5 5M4 21h16"/>',inventory:'<path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7"/>',pda:'<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M9 6h6"/>',fleet:'<path d="M2 7h11v9H2zM13 10h4l4 3v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',portal:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>',track:'<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>',returns:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',billing:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>'};
-const NAV=[['WMS','仓储 WMS',[['home','Overview','今日概览'],['locations','Bin locations','库位管理'],['inbound','Inbound','入库'],['outbound','Outbound','出库'],['returns','Returns','退货'],['inventory','Inventory & aging','库存与库龄'],['billing','Billing','仓储计费']]],['PDA','手持 PDA',[['pda','PDA scanner','PDA 扫码']]],['TMS','运输 TMS',[['fleet','Fleet & live map','车辆与实时地图']]],['Customers','客户',[['portal','Customer portal','客户门户'],['track','Parcel tracking','包裹追踪']]]];
+const IC={home:'<path d="M3 10 12 3l9 7v10H3z"/>',locations:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',inbound:'<path d="M12 3v12m-5-5 5 5 5-5M4 21h16"/>',outbound:'<path d="M12 15V3M7 8l5-5 5 5M4 21h16"/>',inventory:'<path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7"/>',pda:'<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M9 6h6"/>',fleet:'<path d="M2 7h11v9H2zM13 10h4l4 3v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',portal:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>',track:'<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>',returns:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',attendance:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',billing:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>'};
+const NAV=[['WMS','仓储 WMS',[['home','Overview','今日概览'],['locations','Bin locations','库位管理'],['inbound','Inbound','入库'],['outbound','Outbound','出库'],['returns','Returns','退货'],['inventory','Inventory & aging','库存与库龄'],['billing','Billing','仓储计费'],['attendance','Staff attendance','员工考勤']]],['PDA','手持 PDA',[['pda','PDA scanner','PDA 扫码']]],['TMS','运输 TMS',[['fleet','Fleet & live map','车辆与实时地图']]],['Customers','客户',[['portal','Customer portal','客户门户'],['track','Parcel tracking','包裹追踪']]]];
 const VIEWS={};
 let view='home';
 const ACCTS=[{u:'admin@srm',p:'srm2026',role:'admin',name:'SRM Admin'},{u:'ops@srm',p:'srm2026',role:'admin',name:'Warehouse Ops'},{u:'c01@demo',p:'demo1234',role:'cust',cust:'C01'},{u:'c02@demo',p:'demo1234',role:'cust',cust:'C02'},{u:'c03@demo',p:'demo1234',role:'cust',cust:'C03'}];
@@ -293,6 +302,7 @@ VIEWS.home=()=>{
  ${S.out.filter(o=>['new','picking','packed'].includes(o.status)).map(o=>`<tr><td class="mono">${o.id}</td><td>${esc(cust(o.cust).name)}</td><td>${badge(o.status)}</td></tr>`).join('')}
  ${S.inb.filter(i=>i.status!=='putaway').map(i=>`<tr><td class="mono">${i.id}</td><td>${esc(cust(i.cust).name)}</td><td>${badge(i.status)}</td></tr>`).join('')}
  ${S.inv.filter(i=>i.qty>0&&i.qty<10).map(i=>`<tr><td class="mono">${i.loc}</td><td>${esc(sku(i.sku).name)}</td><td><span class="b amber">${L('Low: ','低库存：')}${i.qty}</span></td></tr>`).join('')}
+ ${S.staff.filter(e=>attSt(e)[0]==='abs').map(e=>`<tr><td>${esc(e.name)}</td><td>${L(e.role[0],e.role[1])}</td><td><span class="b red">${L('Not clocked in','未打卡')}</span></td></tr>`).join('')}
  ${S.rma.filter(r=>r.status!=='done').map(r=>`<tr><td class="mono">${r.id}</td><td>${esc(cust(r.cust).name)}</td><td><span class="b amber">${L('Return to inspect','待质检退货')}</span></td></tr>`).join('')}
  ${S.veh.filter(v=>v.status==='maint').map(v=>`<tr><td class="mono">${v.rego}</td><td>${esc(v.note||'')}</td><td>${badge('maint')}</td></tr>`).join('')}
  </tbody></table></div></div></div>`;
@@ -388,6 +398,25 @@ VIEWS.billing=()=>{const cid=S.billC||'C01',r=S.rates;
  ${[['store','Storage / bin / week','仓租 / 库位 / 周'],['inUnit','Inbound / unit','入库 / 件'],['order','Outbound / order','出库 / 单'],['pick','Pick & pack / unit','拣货包装 / 件'],['drop','Delivery / drop','配送 / 票']].map(([k,e,z])=>`<label>${L(e,z)} (A$)<input data-rate="${k}" type="number" step="0.05" min="0" value="${r[k]}"></label>`).join('')}</form><p class="note">${L('Change a rate and every statement updates. Rates can also be set per customer.','改价卡后所有账单即时更新，也可以按客户单独设价。')}</p></div></div>
  <p class="sample">${L('Monthly volumes are sample figures.','本月作业量为样例数据。')}</p>`};
 
+
+const late=e=>e.in&&e.in>e.shift.slice(0,5);
+const attSt=e=>e.out?['out','Clocked out','已下班','blue']:e.in?(late(e)?['late','On site, late','已到岗（迟到）','amber']:['on','On site','已到岗','green']):e.leave?.includes(4)?['leave','On leave','请假','blue']:(hhmm()>e.shift.slice(0,5)?['abs','Not clocked in','未打卡','red']:['due','Shift later','未到班次','blue']);
+const wkTot=e=>e.wk.reduce((a,b)=>a+b,0);
+const pay=e=>{const t=wkTot(e),o=Math.max(0,t-38);return (t-o)*e.rate+o*e.rate*1.5};
+const DAYS=[['Mon','周一'],['Tue','周二'],['Wed','周三'],['Thu','周四'],['Fri','周五']];
+function attCSV(){return ['Employee,Role,'+DAYS.map(d=>d[0]).join(',')+',Total,Ordinary,Overtime,Gross pay AUD,Approved'].concat(S.staff.map(e=>{const t=wkTot(e),o=Math.max(0,t-38);return [e.name,e.role[0],...e.wk,t.toFixed(1),(t-o).toFixed(1),o.toFixed(1),pay(e).toFixed(2),e.ok?'Yes':'No'].join(',')})).join('\n')}
+VIEWS.attendance=()=>{const st=S.staff.map(attSt);const n=k=>st.filter(x=>x[0]===k).length;const ot=S.staff.reduce((a,e)=>a+Math.max(0,wkTot(e)-38),0);
+ return `<h1>${L('Staff attendance','员工考勤')}</h1><p class="sub">${L('Staff clock in on the warehouse PDA, drivers from the driver app with GPS. Hours flow into a weekly timesheet ready for payroll.','仓库员工在 PDA 上刷工牌打卡，司机在司机 App 上 GPS 打卡，工时自动汇总成周工时表，可直接导出算工资。')}</p>
+ <div class="kpis"><div class="kpi"><b>${n('on')+n('late')}</b><span>${L('On site now','当前在岗')}</span></div><div class="kpi"><b>${n('late')}</b><span>${L('Late today','今日迟到')}</span></div><div class="kpi"><b>${n('abs')}</b><span>${L('Not clocked in','未打卡')}</span></div><div class="kpi"><b>${S.staff.reduce((a,e)=>a+wkTot(e),0).toFixed(1)}</b><span>${L('Hours this week','本周总工时')}</span></div><div class="kpi"><b>${ot.toFixed(1)}</b><span>${L('Overtime hours (over 38/wk)','加班工时（超过 38 小时/周）')}</span></div></div>
+ <div class="card scroll" style="margin-bottom:16px"><h2>${L('Today','今日打卡')}</h2><table class="stack"><thead><tr><th>${L('Employee','员工')}</th><th>${L('Role','岗位')}</th><th>${L('Shift','班次')}</th><th>${L('In','上班')}</th><th>${L('Out','下班')}</th><th>${L('Method','方式')}</th><th>${L('Status','状态')}</th><th></th></tr></thead><tbody>
+ ${S.staff.map((e,i)=>`<tr><td><b>${esc(e.name)}</b> <span class="note mono">${e.id}</span></td><td>${L(e.role[0],e.role[1])}</td><td class="nw">${e.shift}</td><td class="nw">${e.in||'—'}</td><td class="nw">${e.out||'—'}</td><td>${e.how==='GPS'?L('Driver app · GPS','司机 App · GPS'):e.how?L('PDA badge scan','PDA 刷工牌'):'—'}</td><td><span class="b ${st[i][3]}">${L(st[i][1],st[i][2])}</span></td><td>${e.out?'':`<button class="btn sm" data-clock="${e.id}">${e.in?L('Clock out','下班打卡'):L('Clock in','上班打卡')}</button>`}</td></tr>`).join('')}
+ </tbody></table><p class="note">${L('Clock-ins only count inside a 200 m geofence around the warehouse. Records are kept for 7 years, as Fair Work requires.','只有在仓库 200 米范围内才能打卡成功。考勤记录保存 7 年，符合 Fair Work 要求。')}</p></div>
+ <div class="card scroll"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><h2 style="margin:0">${L('Timesheet, week of 7 Dec','工时表，12 月 7 日这周')}</h2><span class="nw"><button class="btn sm" id="approveAll">${L('Approve all','全部审批')}</button> <button class="btn sm pri" id="copyCSV">${L('Copy CSV for payroll','复制 CSV（导入 Xero / MYOB）')}</button></span></div>
+ <table><thead><tr><th>${L('Employee','员工')}</th>${DAYS.map(d=>`<th class="n">${L(d[0],d[1])}</th>`).join('')}<th class="n">${L('Total','合计')}</th><th class="n">${L('Overtime','加班')}</th><th class="n">${L('Gross pay','税前工资')}</th><th></th></tr></thead><tbody>
+ ${S.staff.map(e=>{const t=wkTot(e),o=Math.max(0,t-38);return `<tr><td class="nw">${esc(e.name)}</td>${e.wk.map((h,j)=>`<td class="n">${e.leave?.includes(j)?`<span class="b blue">${L('Leave','请假')}</span>`:h.toFixed(1)}</td>`).join('')}<td class="n"><b>${t.toFixed(1)}</b></td><td class="n">${o?`<span class="warn">${o.toFixed(1)}</span>`:'—'}</td><td class="n nw">${money(pay(e))}</td><td>${e.ok?`<span class="b green">${L('Approved','已审批')}</span>`:`<button class="btn sm" data-approve="${e.id}">${L('Approve','审批')}</button>`}</td></tr>`}).join('')}
+ </tbody></table><p class="note">${L('Overtime is paid at 1.5× after 38 ordinary hours a week. Award penalty rates can be set per role.','每周超过 38 小时按 1.5 倍计加班；可按岗位设置 Award 的周末和夜班加成。')}</p></div>
+ <p class="sample">${L('Staff, hours and pay rates are sample figures.','员工、工时和时薪均为样例数据。')}</p>`};
+
 /* ---------- PDA ---------- */
 function pdaScreen(){
  const p=S.pda;
@@ -396,6 +425,7 @@ function pdaScreen(){
  if(p.s==='menu')return head(L('PDA-01 · Ana','PDA-01 · Ana'),false)+`<div class="pbody">${p.msg?`<div class="ok">${esc(p.msg)}</div>`:''}
   <button class="tile" data-pda="recvList"><b>${L('Receive & put away','收货上架')}</b><span>${S.inb.filter(i=>i.status!=='putaway').length} ${L('notices open','张入库单待收')}</span></button>
   <button class="tile" data-pda="pickList"><b>${L('Pick','拣货')}</b><span>${S.out.filter(o=>o.status==='picking').length} ${L('orders to pick','张出库单待拣')}</span></button>
+  <button class="tile" data-pda="clock"><b>${L('Clock in / out','上下班打卡')}</b><span>${L('Scan staff badge','刷员工工牌')}</span></button>
   <button class="tile" data-pda="look"><b>${L('Lookup / count','查询 / 盘点')}</b><span>${L('Scan a bin or item','扫库位或商品')}</span></button></div>`;
  if(p.s==='recvList'||p.s==='pickList'){const list=p.s==='recvList'?S.inb.filter(i=>i.status!=='putaway'):S.out.filter(o=>o.status==='picking');return head(p.s==='recvList'?L('Choose notice','选择入库单'):L('Choose order','选择出库单'))+`<div class="pbody">${list.map(d=>`<button class="tile" data-doc="${d.id}"><b class="mono">${d.id}</b><span>${esc(cust(d.cust).name)} · ${d.lines.length} ${L('lines','行')}</span></button>`).join('')||`<p class="note">${L('Nothing waiting.','暂无任务。')}</p>`}</div>`}
  if(p.s==='recv'){const d=S.inb.find(i=>i.id===p.doc),ln=d.lines.find(l=>l.got<l.qty);
@@ -411,6 +441,7 @@ function pdaScreen(){
   const stepTxt=[L('Go to bin and scan it','到库位并扫码'),L('Scan item barcode','扫商品条码'),L('Confirm quantity','确认数量')][p.k];
   const hint=[src.loc,sku(ln.sku).bc,String(ln.qty-ln.got)][p.k];
   return head(o.id)+`<div class="pbody"><div class="step"><span class="note">${L('Go to','前往')}</span><big class="mono">${src.loc}</big><span class="note">${esc(sku(ln.sku).name)} · ${L('pick','拣')} <b>${ln.qty-ln.got}</b> · ${L('in bin','库位存量')} ${src.qty}</span></div><b>${L('Step','步骤')} ${p.k+1}/3 · ${stepTxt}</b>${scan(stepTxt,hint)}</div>`}
+ if(p.s==='clock')return head(L('Clock in / out','上下班打卡'))+`<div class="pbody"><div class="step"><span class="note">${L('Scan the barcode on your staff badge','扫描员工工牌上的条码')}</span><big>${L('Badge scan','刷工牌')}</big></div>${scan(L('Badge number','工牌号'),(S.staff.find(e=>!e.in&&!e.how)||S.staff[0]).id)}</div>`;
  if(p.s==='look'){const r=p.res;return head(L('Lookup / count','查询 / 盘点'))+`<div class="pbody">${scan(L('Bin or item barcode','库位或商品条码'),p.res?.hint||'A-03-1-1')}${r?`<div class="step"><big class="mono">${esc(r.title)}</big>${r.rows.map(i=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span class="mono">${r.byLoc?i.sku:i.loc}</span><span>${i.qty} <button class="btn sm" data-count="${i.sku}|${i.loc}">${L('Count','盘点')}</button></span></div>`).join('')||`<span class="note">${L('Empty','空')}</span>`}</div>`:''}</div>`}
  return '';
 }
@@ -432,6 +463,7 @@ function pdaSubmit(val){
   else if(p.k===1){if(val!==s.bc&&val.toUpperCase()!==s.sku){p.err=L('Wrong item. Expected ','商品不符，应为 ')+s.sku;return}p.k=2}
   else{const q=parseInt(val,10),src=S.inv.find(i=>i.sku===ln.sku&&i.loc===p.from),max=Math.min(ln.qty-ln.got,src.qty);if(!(q>0&&q<=max)){p.err=L('Quantity must be 1 to ','数量应在 1 到 ')+max;return}
    src.qty-=q;ln.got+=q;logMv(L('Pick','拣货'),ln.sku,-q,p.from);p.msg=`−${q} ${ln.sku} ← ${p.from}`;p.k=0;if(o.lines.every(l=>l.got>=l.qty)){o.status='packed';o.ev.packed=hhmm()}}}
+ else if(p.s==='clock'){const e=S.staff.find(x=>x.id===val.toUpperCase());if(!e){p.err=L('Unknown badge ','工牌无效：')+val;return}if(e.out){p.err=e.name+L(' already clocked out today',' 今天已下班打卡');return}if(!e.in){e.in=hhmm();e.how='PDA';p.msg=`${e.name} ${L('clocked in at','上班打卡')} ${e.in}`}else{e.out=hhmm();p.msg=`${e.name} ${L('clocked out at','下班打卡')} ${e.out}`}}
  else if(p.s==='look'){const v=val.toUpperCase();
   if(S.locs.some(l=>l.code===v))p.res={title:v,rows:stockAt(v),byLoc:true,hint:v};
   else{const s=S.skus.find(x=>x.bc===val||x.sku===v);if(!s){p.err=L('Not found: ','未找到：')+val;return}p.res={title:s.sku,rows:S.inv.filter(i=>i.sku===s.sku&&i.qty>0),byLoc:false,hint:s.bc}}}
@@ -498,6 +530,10 @@ document.addEventListener('click',e=>{
  if(d.ptab){S.ptab=d.ptab;render();return}
  if(d.stab){const [k,v]=d.stab.split('|');S[k]=v;render();return}
  if(d.billc){S.billC=d.billc;render();return}
+ if(d.clock){const e=S.staff.find(x=>x.id===d.clock);if(!e.in){e.in=hhmm();e.how=e.how||'PDA'}else e.out=hhmm();toast(`${e.name} · ${e.out?L('clocked out','已下班打卡'):L('clocked in','已上班打卡')} ${e.out||e.in}`);render();return}
+ if(d.approve){S.staff.find(x=>x.id===d.approve).ok=true;render();return}
+ if(t.id==='approveAll'){S.staff.forEach(e=>e.ok=true);toast(L('Timesheet approved','工时表已全部审批'));render();return}
+ if(t.id==='copyCSV'){navigator.clipboard?.writeText(attCSV()).then(()=>toast(L('CSV copied, paste into payroll','CSV 已复制，可粘贴到工资系统')),()=>toast(L('Copy blocked by the browser','浏览器不允许复制')));return}
  if(t.id==='waveBtn'){const w='W-'+(++S.wave);S.sel.forEach(id=>{const o=S.out.find(x=>x.id===id);o.status='picking';o.wave=w});toast(L(`Wave ${w} created with ${S.sel.length} orders`,`已生成波次 ${w}，共 ${S.sel.length} 单`));S.sel=[];render();return}
  if(d.rma){const [id,res]=d.rma.split('|'),r=S.rma.find(x=>x.id===id);const loc=res==='good'?(S.inv.find(i=>i.sku===r.sku&&i.qty>0)?.loc||emptyBin()):'QC-HOLD';addStock(r.sku,loc,r.qty);logMv(L('Return','退货入库'),r.sku,r.qty,loc);r.status='done';r.result=res;toast(res==='good'?L(`Restocked to ${loc}`,`已上架到 ${loc}`):L('Moved to QC-HOLD','已放入隔离区 QC-HOLD'));render();return}
  if(t.id==='logout'){S.portal=null;render();return}
